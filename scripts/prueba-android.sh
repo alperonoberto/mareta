@@ -14,4 +14,5 @@ adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am force-stop "$ID"; a
 adb logcat -d > capturas/registro.txt
 grep -a 'Sombras' capturas/registro.txt || true
 adb shell pidof "$ID" || { echo 'La app se ha cerrado'; exit 1; }
-! grep -E "FATAL EXCEPTION|Uncaught" capturas/registro.txt
+# Solo cuentan los fallos de Mareta, no los del propio emulador
+if grep -aE "AndroidRuntime: Process: $ID|Capacitor/Console.*(Uncaught|Arranque:|Sin WebGL 2)" capturas/registro.txt; then exit 1; fi
