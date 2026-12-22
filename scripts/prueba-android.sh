@@ -12,5 +12,6 @@ adb shell input tap $((W / 2)) $((H * 745 / 1000)); sleep 8; adb exec-out screen
 adb shell input tap $((W / 2)) $((H * 45 / 100)); sleep 6; adb shell input tap $((W / 2)) $((H * 44 / 100)); sleep 8; adb exec-out screencap -p > capturas/3-construir.png
 adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am force-stop "$ID"; adb shell am start -W -n "$ID/io.github.alperonoberto.mareta.MainActivity"; sleep 25; adb exec-out screencap -p > capturas/4-volver.png
 adb logcat -d > capturas/registro.txt
+grep -a 'Sombras' capturas/registro.txt || true
 adb shell pidof "$ID" || { echo 'La app se ha cerrado'; exit 1; }
 ! grep -E "FATAL EXCEPTION|Uncaught" capturas/registro.txt

@@ -30,6 +30,20 @@ npm run build     # versión para publicar, en dist/
 
 En **Settings → Pages** del repositorio, elige **GitHub Actions** como origen. Cada cambio en `main` pasa los tests y se publica solo.
 
+## Apps de Android y iOS
+
+El mismo juego va dentro de una app nativa con [Capacitor](https://capacitorjs.com). Identificador: `io.github.alperonoberto.mareta`.
+
+```bash
+npm run app:android   # compila, sincroniza y abre Android Studio
+npm run app:ios       # lo mismo con Xcode (hace falta un Mac)
+```
+
+- Cada cambio en la rama `app-movil` compila las dos apps, las abre en un emulador y un simulador, y deja en **Actions** el APK de pruebas y las capturas.
+- La app de pruebas se instala aparte (`…mareta.debug`) y se firma con una clave pública, solo para probar.
+- Para firmar la versión de publicar en Android, define `MARETA_KEYSTORE`, `MARETA_KEYSTORE_PASSWORD`, `MARETA_KEY_ALIAS` y `MARETA_KEY_PASSWORD`. Esa clave nunca debe subirse al repositorio.
+- Para cambiar el icono, edita los PNG de `assets/` y ejecuta `npx @capacitor/assets generate --android --ios`.
+
 ## Cómo está organizado
 
 | Carpeta | Contenido |
@@ -38,6 +52,7 @@ En **Settings → Pages** del repositorio, elige **GitHub Actions** como origen.
 | `src/render` | Generador de edificios, agua, cielo, partículas y vida |
 | `src/audio` | Compositor y efectos |
 | `src/ui` | Interfaz |
+| `src/native.js` | Puente con las apps: vibración, botón atrás, guardado nativo |
 | `src/cloud` | Guardado local, Firebase y sincronización |
 
 Para reequilibrar el juego basta con tocar `src/core/data.js` y ejecutar `npm run balance`.

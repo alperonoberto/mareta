@@ -9,6 +9,7 @@ import { Life } from './life.js';
 import { TYPES, RING_RADIUS, HOUSE_COLORS } from '../core/data.js';
 import { cellAt } from '../core/grid.js';
 import { canPlace, serviceRadius } from '../core/economy.js';
+import { chooseShadows } from './shadows.js';
 import { rng } from '../core/rng.js';
 
 const V3 = THREE.Vector3;
@@ -18,7 +19,7 @@ export class World {
     this.canvas = canvas; this.game = game;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
+    r.shadowMap.autoUpdate = false; this.shadows = chooseShadows(r); console.info('Sombras:', this.shadows);
     this.ratio = Math.min(2, window.devicePixelRatio || 1);
     const s = this.scene = new THREE.Scene();
     s.fog = new THREE.Fog('#dff1ee', 45, 130);
