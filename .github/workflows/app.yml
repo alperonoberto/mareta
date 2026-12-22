@@ -35,7 +35,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash scripts/prueba-android.sh
       - if: always()
-        run: which ffmpeg sips || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
+        run: command -v sips || command -v ffmpeg || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-android, path: capturas }
@@ -51,7 +51,7 @@ jobs:
       - name: Abrir la app en un simulador
         run: bash scripts/prueba-ios.sh
       - if: always()
-        run: which ffmpeg sips || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
+        run: command -v sips || command -v ffmpeg || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-ios, path: capturas }
