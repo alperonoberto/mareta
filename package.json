@@ -1,0 +1,25 @@
+{
+  "name": "mareta",
+  "version": "1.0.0",
+  "private": true,
+  "description": "City builder cozy e incremental sobre el mar, en el navegador.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.js\"",
+    "balance": "node scripts/balance.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/grandstander": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "firebase": "^13.5.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

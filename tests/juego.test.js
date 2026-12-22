@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGrid, cellAt, RINGS } from '../src/core/grid.js';
+import { Game, newState } from '../src/core/game.js';
+import { TYPES, TIERS, UPGRADES, QUESTS, RING_RADIUS, RING_COST } from '../src/core/data.js';
+import { costOf, canPlace, offlineGain, seaSides } from '../src/core/economy.js';
+
+const rich = (over = {}) => new Game(newState(7, { coins: 1e12, tier: 8, ring: 3, quests: QUESTS.map((q) => q.id), ...over }));
+
+test('la rejilla es reproducible, cubre todo y no tiene celdas del revés', () => {
+  for (const seed of [1, 7, 99, 123456]) {
+    const a = createGrid(seed), b = createGrid(seed);
+    assert.deepEqual(a.cells, b.cells);
+    assert.ok(a.cells.length > 6 * RINGS * RINGS * 1.5);
+    for (const c of a.cells) {
+      assert.equal(new Set(c.v).size, 4); assert.ok(c.r > 0.25, `celda ${c.i} demasiado estrecha: ${c.r}`);
+      assert.equal(cellAt(a, c.x, c.z), c.i);
+      c.n.forEach((j) => { if (j >= 0) assert.ok(a.cells[j].n.includes(c.i)); });
+    }
+  }
+});
+
+test('construir cobra, apila y respeta la altura máxima', () => {
+  const g = new Game(newState(7)), i = g.grid.cells.find((c) => c.d < 1).i, before = g.s.coins;
+  assert.ok(g.place(i, 'casa')); assert.equal(g.s.cells[i].length, 1);
+  assert.equal(g.s.coins, before - TYPES.casa.base + 15); // coste menos el primer encargo
+  assert.ok(g.place(i, 'casa')); assert.equal(g.place(i, 'casa'), false); assert.equal(g.d.pop, 8);
+});
+
+test('no se construye sin monedas, fuera de la bahía ni antes de tiempo', () => {
+  const g = new Game(newState(7, { coins: 5 })), c = g.grid.cells.find((x) => x.d < 1), far = g.grid.cells.find((x) => x.d > 12);
+  assert.equal(g.place(c.i, 'casa'), false); g.s.coins = 1e9;
+  assert.equal(g.place(far.i, 'casa'), false); assert.equal(g.place(c.i, 'faro'), false); assert.equal(Object.keys(g.s.cells).length, 0);
+});
+
+test('reglas de apilado: mezcla, azotea y parcelas completas', () => {
+  const g = rich(), [a, b, c] = g.grid.cells.filter((x) => x.d < 4).map((x) => x.i);
+  assert.ok(g.place(a, 'panaderia')); assert.ok(g.place(a, 'casa')); assert.ok(g.place(a, 'jardin')); assert.equal(g.place(a, 'casa'), false); assert.equal(g.d.roofGardens, 1);
+  assert.ok(g.place(b, 'plaza')); assert.ok(g.place(b, 'fuente')); assert.equal(g.s.cells[b].length, 1); assert.equal(g.place(b, 'casa'), false);
+  assert.ok(g.place(c, 'casa')); assert.equal(g.place(c, 'molino'), false);
+});
+
+test('la lonja necesita mar', () => {
+  const g = rich(), c = g.grid.cells.find((x) => x.d < 1);
+  c.n.forEach((j) => g.place(j, 'casa')); assert.equal(seaSides(g.s, g.grid, c.i), 0);
+  assert.equal(canPlace(g.s, g.grid, g.d, c.i, 'lonja').ok, false);
+});
+
+test('los servicios cercanos suben el bienestar y las ganancias', () => {
+  const g = rich({ tier: 2 }), [a, b] = g.grid.cells.filter((x) => x.d < 2).map((x) => x.i);
+  g.place(a, 'casa'); assert.equal(g.d.happy, 0); const poor = g.d.income;
+  g.place(b, 'fuente'); assert.equal(g.d.happy, 1); assert.ok(g.d.income > poor * 2);
+});
+
+test('deshacer devuelve exactamente lo pagado y demoler la mitad', () => {
+  const g = rich(), i = g.grid.cells.find((x) => x.d < 1).i, start = g.s.coins;
+  g.place(i, 'cafe'); g.place(i, 'casa'); g.undo(); g.undo(); assert.equal(g.s.coins, start); assert.equal(g.s.cells[i], undefined); assert.equal(g.undo(), false);
+  g.place(i, 'cafe'); g.demolish(i); assert.equal(g.s.coins, start - TYPES.cafe.base / 2); g.undo(); assert.equal(g.s.cells[i][0][0], 'cafe');
+});
+
+test('construir y demoler en bucle nunca da beneficio', () => {
+  const g = rich(), i = g.grid.cells.find((x) => x.d < 1).i;
+  for (const t of Object.keys(TYPES)) { const c = g.s.coins; if (g.place(i, t)) { g.demolish(i); assert.ok(g.s.coins < c, t); } }
+});
+
+test('subir de nivel pide vecinos y bienestar', () => {
+  const g = rich({ tier: 2, up: ['alt1', 'alt2'] }), cells = g.grid.cells.filter((x) => x.d < 8).map((x) => x.i); let k = 0;
+  while (g.d.pop < TIERS[3].pop) g.place(cells[k++ % cells.length], 'casa');
+  assert.equal(g.s.tier, 2); // sin agua no sube
+  while (g.s.tier === 2 && k < 400) { const i = cells[k++ % cells.length]; if (!g.s.cells[i]) g.place(i, 'fuente'); }
+  assert.equal(g.s.tier, 3);
+});
+
+test('ganancias sin conexión: a la mitad y con tope', () => {
+  const g = rich(); g.place(g.grid.cells.find((x) => x.d < 1).i, 'casa'); const now = Date.now(); g.s.last = now - 3600e3;
+  assert.ok(Math.abs(offlineGain(g.s, g.d, now).coins - g.d.income * 1800) < 1e-6 * g.d.income + 1e-6);
+  g.s.last = now - 1e9; assert.equal(offlineGain(g.s, g.d, now).secs, 8 * 3600); g.s.last = now + 1e6; assert.equal(offlineGain(g.s, g.d, now).coins, 0);
+});
+
+test('zarpar reinicia la ciudad y conserva las conchas', () => {
+  const g = rich({ earned: 5e7 * 16 }); assert.ok(g.canSail()); const seed = g.s.seed; g.sail();
+  assert.equal(g.s.shells, 4); assert.equal(g.s.tier, 0); assert.deepEqual(g.s.cells, {}); assert.notEqual(g.s.seed, seed); assert.ok(g.d.mult > 1.39);
+});
+
+test('los datos son coherentes', () => {
+  for (const [k, T] of Object.entries(TYPES)) { assert.ok(T.tier < TIERS.length); assert.ok(costOf(k, 0) > 0); if (!T.max) assert.ok(costOf(k, 5) > costOf(k, 0)); }
+  assert.equal(new Set(UPGRADES.map((u) => u.id)).size, UPGRADES.length); assert.equal(RING_RADIUS.length, RING_COST.length);
+  for (const t of TIERS) for (const n of t.needs) assert.ok(Object.values(TYPES).some((x) => x.svc === n && x.tier < TIERS.indexOf(t)), `${n} se pide antes de poder construirse`);
+});
