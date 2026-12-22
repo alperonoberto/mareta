@@ -34,6 +34,8 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash scripts/prueba-android.sh
+      - if: always()
+        run: which ffmpeg sips || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-android, path: capturas }
@@ -48,6 +50,8 @@ jobs:
       - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Abrir la app en un simulador
         run: bash scripts/prueba-ios.sh
+      - if: always()
+        run: which ffmpeg sips || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-ios, path: capturas }
