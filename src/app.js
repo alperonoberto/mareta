@@ -9,6 +9,7 @@ import { UI } from './ui/ui.js';
 import { num } from './ui/format.js';
 import { CloudSync, store, loadLocal, saveLocal, isFresh, encode, decode } from './cloud/sync.js';
 import { configured, createFirebase } from './cloud/firebase.js';
+import { isNative, ready, haptic, onNative } from './native.js';
 
 const $canvas = document.getElementById('mar');
 const saved = loadLocal(), fresh = isFresh(saved);
@@ -43,13 +44,26 @@ const AUTH_MSG = {
   'auth/internal-error': 'No se pudo cargar Google. Desactiva el bloqueador de anuncios en esta página y prueba otra vez',
   'auth/web-storage-unsupported': 'El navegador bloquea las cookies que necesita Google para entrar',
 };
+AUTH_MSG['auth/user-mismatch'] = 'Has elegido otra cuenta. Usa la misma con la que entraste';
+const authError = (e) => {
+  const code = e.code || '', text = `${code} ${e.message || ''}`;
+  if (/closed-by-user|cancell?ed|cancell?ed by user/i.test(text)) return 'No se ha terminado de entrar con Google';
+  if (/28444/.test(text)) return 'Falta registrar esta app en Firebase (28444)';
+  return `${AUTH_MSG[code] || 'No se pudo entrar con Google'} (${code || e.message})`;
+};
+async function deleteAccount() {
+  ui.setCloud({ status: 'syncing' });
+  const user = ui.cloud.user;
+  try {
+    await fb.reauth(); sync.forget();         // deja de guardar antes de borrar
+    await fb.deleteAccount(); ui.toast('Cuenta borrada. Tu pueblo sigue en este dispositivo', true);
+  } catch (e) { console.warn('Borrar cuenta:', e); ui.setCloud({ status: 'ok' }); ui.toast(authError(e)); if (user && !sync.user) sync.login(user); }
+}
 function signIn() {
-  ui.setCloud({ authMsg: 'Abriendo la ventana de Google…' });
+  ui.setCloud({ authMsg: 'Abriendo Google…' });
   fb.signIn().then(() => ui.setCloud({ authMsg: null })).catch((e) => {
     console.warn('Acceso con Google:', e);
-    const cancelled = /closed-by-user|cancelled/.test(e.code || '');
-    const msg = cancelled ? 'Se cerró la ventana de Google sin terminar de entrar' : AUTH_MSG[e.code] || 'No se pudo entrar con Google';
-    ui.setCloud({ authMsg: cancelled ? msg : `${msg} (${e.code || e.message})` });
+    ui.setCloud({ authMsg: authError(e) });
   });
 }
 
@@ -59,7 +73,7 @@ const ui = new UI(document.getElementById('ui'), game, {
   undo: () => game.undo(), demolish: (i) => game.demolish(i), showService: (k) => { world.showSvc = k; world.syncMarks(); }, screen: (x, y, z) => world.screen(x, y, z),
   exportCode: () => encode(game.s), importCode: (t) => { const s = decode(t); if (!s) return false; loadState(s); return true; },
   reset: () => { game.load(newState()); ui.renderAll(); persist(); sync?.push(true); },
-  signIn,
+  signIn, deleteAccount,
   signOut: async () => { persist(); await sync?.push(true); await fb?.signOut(); }, syncNow: () => sync?.push(true),
 }, prefs);
 Object.assign(ui.thumbs, world.thumbnails());
@@ -75,13 +89,13 @@ function start() {
 // ---------- Reacciones ----------
 let citySoon = false; const soon = () => { citySoon = true; };
 game.on('load', () => { world.rebuildGrid(); world.hideHover(); world.life.bottle.visible = false; });
-game.on('built', (e) => { soon(); world.pop(e.i, e.lvl, TYPES[e.type].kind === 'ground'); audio.build(e.lvl, e.mode === 'new'); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); ui.fly(p.x, p.y - 18, '−' + num(e.cost)); ui.renderShelf(); });
+game.on('built', (e) => { haptic(); soon(); world.pop(e.i, e.lvl, TYPES[e.type].kind === 'ground'); audio.build(e.lvl, e.mode === 'new'); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); ui.fly(p.x, p.y - 18, '−' + num(e.cost)); ui.renderShelf(); });
 game.on('demolished', (e) => { soon(); world.puff(e.i, e.lvl); audio.demolish(); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); ui.fly(p.x, p.y, '+' + num(e.coins)); ui.renderShelf(); });
 game.on('undone', (e) => { soon(); world.puff(e.i, 0); audio.tap(); ui.renderShelf(); });
 game.on('upgraded', (u) => { audio.fanfare(); ui.toast(`${u.name}: ${u.desc[0].toLowerCase() + u.desc.slice(1)}`, true); ui.hit(); ui.renderAll(); });
 game.on('expanded', () => { audio.fanfare(); world.syncLines(); ui.toast('Las boyas se alejan: hay más sitio para construir', true); ui.renderShelf(); });
 game.on('quest', ({ q, reward }) => { audio.coin(4); ui.hit(); ui.toast(`Encargo cumplido: ${q.text[0].toLowerCase() + q.text.slice(1)}. +${num(reward)}`, true); });
-game.on('tier', (t) => { audio.fanfare(); world.confetti(); ui.tierUp(t); ui.renderShelf(); persist(); });
+game.on('tier', (t) => { haptic('success'); audio.fanfare(); world.confetti(); ui.tierUp(t); ui.renderShelf(); persist(); });
 game.on('bottle', (v) => { audio.coin(5); ui.hit(); world.sparkle(world.life.bottle.position); const b = world.life.bottle.position, p = world.screen(b.x, 0.6, b.z); ui.fly(p.x, p.y, '+' + num(v)); world.life.bottle.visible = false; bottleIn = 55 + Math.random() * 50; });
 game.on('sailed', (n) => { audio.fanfare(); world.confetti(); ui.renderAll(); ui.toast(`Cala nueva. Llevas ${num(n)} ${n === 1 ? 'concha' : 'conchas'} contigo`, true); persist(); sync?.push(true); });
 
@@ -129,3 +143,13 @@ ui.title(!fresh); applyPrefs(); setupCloud();
 world.titleView = true; world.camera.position.multiplyScalar(fresh ? 1.12 : 0.85 + game.s.ring * 0.13); world.resize();
 if (import.meta.env.DEV) window.mareta = { game, world, ui, audio, step, get sync() { return sync; } };
 requestAnimationFrame(frame);
+
+if (isNative) {
+  onNative({
+    back: () => ui.back(),
+    pause: () => { persist(); sync?.push(); audio.ctx?.suspend(); },
+    resume: () => audio.ctx?.resume(),
+    night: () => world.night > 0.6,
+  });
+  requestAnimationFrame(() => requestAnimationFrame(ready)); // quita la pantalla de carga cuando ya se ve el mar
+}

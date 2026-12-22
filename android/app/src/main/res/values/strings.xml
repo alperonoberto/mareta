@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mareta</string>
+    <string name="title_activity_main">Mareta</string>
+    <string name="package_name">io.github.alperonoberto.mareta</string>
+    <string name="custom_url_scheme">io.github.alperonoberto.mareta</string>
+</resources>

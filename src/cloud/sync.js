@@ -5,9 +5,10 @@ const KEY = 'mareta.save', META = 'mareta.sync';
 
 /* localStorage puede no existir o lanzar (modo privado, iframes): el juego sigue funcionando en memoria. */
 export const store = {
+  mirror: null, // en las apps, copia cada cambio en el almacenamiento nativo
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
-  del(k) { try { localStorage.removeItem(k); } catch { /* nada que borrar */ } },
+  set(k, v) { const t = JSON.stringify(v); this.mirror?.(k, t); try { localStorage.setItem(k, t); return true; } catch { return false; } },
+  del(k) { this.mirror?.(k, null); try { localStorage.removeItem(k); } catch { /* nada que borrar */ } },
 };
 
 /* Valida y normaliza una partida venga de donde venga (navegador, nube o código pegado). */
@@ -50,6 +51,7 @@ export class CloudSync {
   login(user) { this.user = user; return this.retry(); }
   /* Compara con la nube; si falla (sin conexión), el siguiente guardado lo vuelve a intentar antes de escribir nada. */
   retry() { this.ready = false; this.base = undefined; this.onStatus('syncing'); return (this.pending ||= this.reconcile().catch((e) => this.fail(e)).finally(() => { this.pending = null; })); }
+  forget() { store.del(META); this.logout(); }
   logout() { this.user = null; this.ready = false; this.onStatus('out'); }
 
   async reconcile() {

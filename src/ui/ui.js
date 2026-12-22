@@ -69,6 +69,16 @@ export class UI {
   }
   on_start() { this.act.start(); }
   on_google() { this.act.signIn(); } on_signout() { this.act.signOut(); } on_sync() { this.act.syncNow(); }
+  on_delaccount() { this.modal('<h2>¿Borrar tu cuenta?</h2><p>Se borran tu cuenta de Mareta y la partida guardada en la nube. El pueblo de este dispositivo se queda como está. Google te pedirá confirmar que eres tú.</p><div class="btns"><button class="btn red" data-a="dodelaccount">Borrar mi cuenta</button><button class="btn" data-a="ok">Conservarla</button></div>'); }
+  on_dodelaccount() { this.closeModal(); this.act.deleteAccount(); }
+  /* Botón atrás de Android: cierra lo que haya abierto; devuelve false si no queda nada */
+  back() {
+    if (this.modalEl) { if (!this.resolve) this.closeModal(); return true; }
+    if (this.spotEl) { this.closeSpot(); return true; }
+    if (this.sheet) { this.openSheet(null); return true; }
+    if (this.tool) { this.pickTool(null); return true; }
+    return false;
+  }
   on_undo() { this.act.undo(); } on_expand() { this.game.expand(); }
   on_mute() { this.prefs.mute = !this.prefs.mute; this.act.prefs(); this.renderMute(); }
   on_close() { this.openSheet(null); } on_closespot() { this.closeSpot(); } on_ok() { this.closeModal(); }
@@ -156,11 +166,11 @@ export class UI {
   setCloud(c) { Object.assign(this.cloud, c); this.renderAccount(); }
   renderAccount() {
     const { status, user, configured, error, authMsg } = this.cloud, g = this.root.querySelector('#tg'), t = this.root.querySelector('#ts');
-    if (g) { g.hidden = !configured || !!user; g.className = 'btn soft'; g.innerHTML = icon('google') + 'Entrar con Google'; t.textContent = !user && authMsg ? authMsg : user ? `Sesión de ${user.name || user.email}` : configured ? 'Con tu cuenta, tu pueblo te sigue a cualquier dispositivo' : 'Tu pueblo se guarda solo en este navegador'; }
+    if (g) { g.hidden = !configured || !!user; g.className = 'btn soft'; g.innerHTML = icon('google') + 'Entrar con Google'; t.textContent = !user && authMsg ? authMsg : user ? `Sesión de ${user.name || user.email}` : configured ? 'Con tu cuenta, tu pueblo te sigue a cualquier dispositivo' : 'Tu pueblo se guarda solo en este dispositivo'; }
     const a = this.root.querySelector('#acc'); if (!a) return;
-    if (!configured) a.innerHTML = `<h3>Guardado</h3><p class="muted">La partida se guarda sola en este navegador.</p>`;
+    if (!configured) a.innerHTML = `<h3>Guardado</h3><p class="muted">La partida se guarda sola en este dispositivo.</p>`;
     else if (!user) a.innerHTML = `<h3>Guardado</h3><p class="muted">${esc(authMsg || 'Entra con Google para seguir tu pueblo desde cualquier dispositivo.')}</p><div class="btns"><button class="btn soft" data-a="google">${icon('google')}Entrar con Google</button></div>`;
-    else a.innerHTML = `<h3>Guardado en tu cuenta</h3><div class="who"><span class="av">${esc((user.name || user.email || '?')[0].toUpperCase())}</span><span><b>${esc(user.name || user.email)}</b><br><span class="muted">${{ syncing: 'Guardando…', ok: 'Todo guardado', error: error || 'No se pudo guardar. Se reintentará solo.' }[status] || ''}</span></span></div><div class="btns"><button class="btn soft" data-a="sync">${icon('nube')}Guardar ahora</button><button class="btn soft" data-a="signout">Cerrar sesión</button></div>`;
+    else a.innerHTML = `<h3>Guardado en tu cuenta</h3><div class="who"><span class="av">${esc((user.name || user.email || '?')[0].toUpperCase())}</span><span><b>${esc(user.name || user.email)}</b><br><span class="muted">${{ syncing: 'Guardando…', ok: 'Todo guardado', error: error || 'No se pudo guardar. Se reintentará solo.' }[status] || ''}</span></span></div><div class="btns"><button class="btn soft" data-a="sync">${icon('nube')}Guardar ahora</button><button class="btn soft" data-a="signout">Cerrar sesión</button><button class="btn red" data-a="delaccount">Borrar cuenta</button></div>`;
   }
 
   // ---------- Ficha, avisos y ventanas ----------
@@ -171,11 +181,11 @@ export class UI {
       <ul style="margin-top:7px">${f.length > 1 ? Object.entries(n).map(([t, k]) => `<li><span>${TYPES[t].name}</span><span class="n">${k}</span></li>`).join('') : ''}${h ? `<li><span>Vecinos</span><b class="n">${h.n}</b></li>` : ''}${shop.filter((x) => x.near !== undefined).map((x) => `<li><span>Clientes cerca</span><b class="n">${x.near} de ${TYPES[x.t].customers}</b></li>`).join('')}${shop.filter((x) => x.sea !== undefined).map((x) => `<li><span>Lados al mar</span><b class="n">${x.sea}</b></li>`).join('')}${d.per[i] ? `<li><span>Gana</span><b class="n">${rate(d.per[i])} por segundo</b></li>` : ''}</ul>
       ${!h && !d.per[i] ? `<p style="font-size:14px" class="muted">${TYPES[top].desc}</p>` : ''}${h ? `<div class="chips">${SERVICE_KEYS.map((k) => `<span class="${h.has[k] ? '' : d.needs.includes(k) ? 'no' : 'off'}" title="${SERVICES[k].name}: ${h.has[k] ? 'sí' : 'no llega'}">${icon(SERVICES[k].icon)}</span>`).join('')}</div>${d.needs.some((k) => !h.has[k]) ? `<p style="font-size:13px" class="muted">${SERVICES[d.needs.find((k) => !h.has[k])].hint} cerca.</p>` : ''}` : ''}
       <button class="btn red" data-a="razespot">Demoler ${f.length > 1 ? 'una planta' : ''}, +${num(this.game.refund(i))}</button></section>`);
-    this.hud.append(this.spotEl); const p = this.act.screen(c.x, 1.4, c.z), r = this.spotEl.getBoundingClientRect(); this.spotEl.style.left = Math.max(12, Math.min(innerWidth - r.width - 84, p.x + 46)) + 'px'; this.spotEl.style.top = Math.max(12, Math.min(innerHeight - r.height - 190, p.y - r.height / 2)) + 'px';
+    this.hud.append(this.spotEl); const p = this.act.screen(c.x, 1.4, c.z), r = this.spotEl.getBoundingClientRect(), o = this.root.getBoundingClientRect(); p.x -= o.left; p.y -= o.top; this.spotEl.style.left = Math.max(12, Math.min(innerWidth - r.width - 84, p.x + 46)) + 'px'; this.spotEl.style.top = Math.max(12, Math.min(innerHeight - r.height - 190, p.y - r.height / 2)) + 'px';
   }
   closeSpot() { this.spotEl?.remove(); this.spotEl = null; }
   toast(m, good) { if (!m) return; const b = this.root.querySelector('.toasts'); if (b.lastElementChild?.textContent === m && !b.lastElementChild.classList.contains('out')) return; const t = el(`<div class="toast ${good ? 'good' : ''}"></div>`); t.textContent = m; b.append(t); if (b.children.length > 3) b.firstElementChild.remove(); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 2600); }
-  fly(x, y, text) { const f = el(`<span class="fly n">${icon('moneda')}</span>`); f.append(text); f.style.left = x + 'px'; f.style.top = y + 'px'; this.root.append(f); setTimeout(() => f.remove(), 1100); }
+  fly(x, y, text) { const f = el(`<span class="fly n">${icon('moneda')}</span>`); const o = this.root.getBoundingClientRect(); f.append(text); f.style.left = x - o.left + 'px'; f.style.top = y - o.top + 'px'; this.root.append(f); setTimeout(() => f.remove(), 1100); }
   hit() { const p = this.$('purse'); p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit'); }
   modal(html, resolve) { if (this.modalEl) { this.queue.push([html, resolve]); return; } this.resolve = resolve; this.modalEl = el(`<div class="veil"><div class="modal tile" role="dialog" aria-modal="true">${html}</div></div>`); this.root.append(this.modalEl); this.modalEl.querySelector('.btn, .versus button')?.focus({ preventScroll: true }); }
   closeModal() { this.modalEl?.remove(); this.modalEl = null; this.resolve = null; const n = this.queue.shift(); if (n) this.modal(...n); }
