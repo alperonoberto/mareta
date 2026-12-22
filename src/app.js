@@ -34,7 +34,24 @@ async function setupCloud() {
     fb.onUser((user) => { ui.setCloud({ user }); if (user) sync.login(user); else sync.logout(); });
   } catch (e) { console.warn(e); ui.setCloud({ configured: false }); }
 }
-const AUTH_MSG = { 'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permítela y prueba otra vez', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase', 'auth/network-request-failed': 'Sin conexión con Google' };
+const OFF = 'El acceso con Google no está activado en el proyecto de Firebase';
+const AUTH_MSG = {
+  'auth/operation-not-allowed': OFF, 'auth/configuration-not-found': OFF, 'auth/admin-restricted-operation': OFF,
+  'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permítela y prueba otra vez',
+  'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase',
+  'auth/network-request-failed': 'No hay conexión con Google. Un bloqueador de anuncios también puede causarlo',
+  'auth/internal-error': 'No se pudo cargar Google. Desactiva el bloqueador de anuncios en esta página y prueba otra vez',
+  'auth/web-storage-unsupported': 'El navegador bloquea las cookies que necesita Google para entrar',
+};
+function signIn() {
+  ui.setCloud({ authMsg: 'Abriendo la ventana de Google…' });
+  fb.signIn().then(() => ui.setCloud({ authMsg: null })).catch((e) => {
+    console.warn('Acceso con Google:', e);
+    const cancelled = /closed-by-user|cancelled/.test(e.code || '');
+    const msg = cancelled ? 'Se cerró la ventana de Google sin terminar de entrar' : AUTH_MSG[e.code] || 'No se pudo entrar con Google';
+    ui.setCloud({ authMsg: cancelled ? msg : `${msg} (${e.code || e.message})` });
+  });
+}
 
 const ui = new UI(document.getElementById('ui'), game, {
   start, sound: (n) => audio[n]?.(), prefs: applyPrefs, save: persist,
@@ -42,7 +59,7 @@ const ui = new UI(document.getElementById('ui'), game, {
   undo: () => game.undo(), demolish: (i) => game.demolish(i), showService: (k) => { world.showSvc = k; world.syncMarks(); }, screen: (x, y, z) => world.screen(x, y, z),
   exportCode: () => encode(game.s), importCode: (t) => { const s = decode(t); if (!s) return false; loadState(s); return true; },
   reset: () => { game.load(newState()); ui.renderAll(); persist(); sync?.push(true); },
-  signIn: () => fb?.signIn().catch((e) => { if (!/closed-by-user|cancelled/.test(e.code || '')) ui.toast(AUTH_MSG[e.code] || 'No se pudo entrar con Google. Prueba otra vez'); }),
+  signIn,
   signOut: async () => { persist(); await sync?.push(true); await fb?.signOut(); }, syncNow: () => sync?.push(true),
 }, prefs);
 Object.assign(ui.thumbs, world.thumbnails());
