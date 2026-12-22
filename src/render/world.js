@@ -211,6 +211,16 @@ export class World {
     return false;
   }
   setCycle(c) { this.cycle = c; }
+  /* Desplaza la cámara según hacia dónde mira: x derecha, y adelante. Más deprisa cuanto más lejos está. Devuelve si se mueve. */
+  glide(x, y, dt) {
+    const v = this.pan ||= { x: 0, y: 0 }, l = Math.hypot(x, y) || 1, k = 1 - Math.exp(-dt * 10);
+    v.x += (x / l - v.x) * k; v.y += (y / l - v.y) * k;
+    if (Math.hypot(v.x, v.y) < 0.002) { v.x = v.y = 0; return false; }
+    const p = this.camera.position, T = this.controls.target, dx = T.x - p.x, dz = T.z - p.z, h = Math.hypot(dx, dz) || 1;
+    const s = p.distanceTo(T) * 0.65 * dt, fx = dx / h, fz = dz / h, mx = (fx * v.y - fz * v.x) * s, mz = (fz * v.y + fx * v.x) * s;
+    p.x += mx; p.z += mz; T.x += mx; T.z += mz;
+    return true;
+  }
 
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;

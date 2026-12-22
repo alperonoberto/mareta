@@ -159,7 +159,7 @@ export class UI {
       <div class="row"><span>Luz</span><span class="seg">${[['auto', 'Ciclo'], ['dia', 'Día'], ['tarde', 'Tarde'], ['noche', 'Noche']].map(([k, n]) => `<button data-cycle="${k}" aria-pressed="${P.cycle === k}">${n}</button>`).join('')}</span></div>
       <div class="sec" id="acc"></div>
       <div class="sec"><h3>Esta partida</h3><p class="muted n">${time(s.play)} jugados, ${num(s.earned)} monedas ganadas${s.voyages ? `, ${s.voyages} ${s.voyages === 1 ? 'travesía' : 'travesías'}` : ''}.</p><div class="btns"><button class="btn soft" data-a="code">Copia con código</button><button class="btn red" data-a="reset">Empezar de cero</button></div></div>
-      <div class="sec"><h3>Cómo se maneja</h3><p class="muted">Arrastra para moverte, rueda o pellizco para acercarte, botón derecho o dos dedos para girar. Teclas: 1 a 9 eligen edificio, X demuele, Z deshace, M silencia y Esc suelta.</p></div>`;
+      <div class="sec"><h3>Cómo se maneja</h3><p class="muted">Arrastra o usa WASD para moverte, rueda o pellizco para acercarte, botón derecho o dos dedos para girar. Teclas: 1 a 9 eligen edificio, X demuele, Z deshace, M silencia y Esc suelta.</p></div>`;
     }
     if (body.innerHTML !== html) { const y = body.scrollTop; body.innerHTML = html; body.scrollTop = y; } if (this.sheet === 'ajustes') this.renderAccount();
   }

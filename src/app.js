@@ -104,9 +104,24 @@ let down = null; const fingers = new Set();
 $canvas.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, moved: false } : null; intro.on = false; });
 addEventListener('pointerup', (e) => { fingers.delete(e.pointerId); $canvas.classList.remove('drag'); });
 addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); down = null; });
-let hoverAt = null;
-$canvas.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 11 : 6)) { down.moved = true; $canvas.classList.add('drag'); } if (e.pointerType !== 'touch' && !e.buttons) hoverAt = [e.clientX, e.clientY]; });
-$canvas.addEventListener('pointerleave', () => { hoverAt = null; world.hideHover(); });
+let hoverAt = null, mouse = null;
+
+// ---------- WASD: mover la cámara mientras se mantienen pulsadas ----------
+const MOVE = { w: [0, 1], a: [-1, 0], s: [0, -1], d: [1, 0] }, held = new Set();
+addEventListener('keydown', (e) => {
+  const k = e.key?.toLowerCase();
+  if (!MOVE[k] || e.ctrlKey || e.metaKey || e.altKey || !playing || ui.modalEl || e.target.matches?.('textarea, input:not([type=range])')) return;
+  held.add(k);
+});
+addEventListener('keyup', (e) => { held.delete(e.key?.toLowerCase()); });
+addEventListener('blur', () => held.clear());
+function moveCamera(dt) {
+  if (ui.modalEl) held.clear();
+  let x = 0, y = 0; for (const k of held) { x += MOVE[k][0]; y += MOVE[k][1]; }
+  if (world.glide(x, y, dt) && mouse) hoverAt = mouse; // la parcela bajo el ratón cambia al moverse
+}
+$canvas.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 11 : 6)) { down.moved = true; $canvas.classList.add('drag'); } if (e.pointerType !== 'touch' && !e.buttons) hoverAt = mouse = [e.clientX, e.clientY]; });
+$canvas.addEventListener('pointerleave', () => { hoverAt = mouse = null; world.hideHover(); });
 $canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 $canvas.addEventListener('pointerup', (e) => {
   const d = down; down = null; if (!playing || !d || d.moved || performance.now() - d.t > 700 || e.button !== d.b) return;
@@ -130,6 +145,7 @@ function step(dt, real = dt) {
     if ((saveT += dt) > 8) { saveT = 0; persist(); } if ((cloudT += dt) > 120) { cloudT = 0; sync?.push(); }
   }
   if (citySoon) { citySoon = false; world.syncCity(); world.syncLines(); world.refreshHover(); if (ui.spotEl && !game.s.cells[ui.spotCell]) ui.closeSpot(); }
+  if (playing) moveCamera(dt);
   if (hoverAt && playing) { const h = hoverAt; hoverAt = null; const r = world.pick(...h); $canvas.style.cursor = r.bottle ? 'pointer' : ''; world.setHover(r.bottle ? -1 : r.cell); }
   if (!playing) { const a = 0.05 * dt, p = world.camera.position, x = p.x; p.x = x * Math.cos(a) - p.z * Math.sin(a); p.z = x * Math.sin(a) + p.z * Math.cos(a); }
   else if (intro.on && (intro.t += dt) < 2.4) { const p = world.camera.position, T = world.controls.target, want = isFresh(game.s) || game.s.ring < 1 ? 19 : 26, d = p.distanceTo(T), k = 1 + (want / d - 1) * Math.min(1, dt * 1.8); p.sub(T).multiplyScalar(k).add(T); }
