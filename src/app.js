@@ -136,7 +136,7 @@ function moveCamera(dt) {
   let x = 0, y = 0; for (const k of held) { x += MOVE[k][0]; y += MOVE[k][1]; }
   if (world.glide(x, y, dt) && mouse) hoverAt = mouse; // la parcela bajo el ratón cambia al moverse
 }
-$canvas.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 11 : 6)) { if (!down.moved && down.b === 0 && playing && TYPES[ui.tool]?.road && !e.shiftKey) { stroke = { id: ++strokes, x: down.x, y: down.y, last: -1, prev: -1 }; const p = world.pick(down.x, down.y); if (p.cell >= 0) paint(down.x, down.y); } down.moved = true; if (!stroke) $canvas.classList.add('drag'); }
+$canvas.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 11 : 6)) { if (!down.moved && down.b === 0 && playing && TYPES[ui.tool]?.road && !e.shiftKey) { stroke = { id: ++strokes, x: down.x, y: down.y, last: -1, prev: -1 }; try { $canvas.setPointerCapture(e.pointerId); } catch { /* ya se ha soltado */ } const p = world.pick(down.x, down.y); if (p.cell >= 0) paint(down.x, down.y); } down.moved = true; if (!stroke) $canvas.classList.add('drag'); }
   if (stroke && down) { paint(e.clientX, e.clientY); hoverAt = [e.clientX, e.clientY]; }
   if (e.pointerType !== 'touch' && !e.buttons) hoverAt = mouse = [e.clientX, e.clientY]; });
 $canvas.addEventListener('pointerleave', () => { hoverAt = mouse = null; world.hideHover(); });

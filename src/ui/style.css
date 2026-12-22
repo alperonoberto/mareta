@@ -54,7 +54,7 @@ h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 
 /* Estantería */
 .dock { position: absolute; left: 50%; translate: -50% 0; bottom: 14px; width: min(1010px, calc(100% - 28px)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: end; pointer-events: none !important; }
-.dock > * { pointer-events: auto; }
+.dock > * { pointer-events: auto; } .dock > .info { pointer-events: none; } .info .sw { pointer-events: auto; }
 .info { grid-column: 2; grid-row: 1; justify-self: center; max-width: 100%; margin-bottom: 9px; padding: 8px 16px 9px; display: flex; gap: 4px 14px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 14px; line-height: 1.35; text-align: center; }
 .info b { font: 600 17px var(--titulo); color: var(--azul); } .info .swatches { display: flex; gap: 6px; } .sw { width: 27px; height: 27px; border-radius: 50%; border: 2px solid #1f305966; position: relative; } .sw[aria-pressed=true] { box-shadow: 0 0 0 2.5px var(--esmalte), 0 0 0 5px var(--azul); } .sw.auto { background: conic-gradient(#f5a088 0 25%, #f9d07c 0 50%, #a6dcc4 0 75%, #9acae6 0); }
 .tools { display: grid; gap: 7px; grid-column: 1; grid-row: 2; } .tools .round { width: 44px; height: 44px; } .round:disabled { opacity: .45; cursor: default; }
