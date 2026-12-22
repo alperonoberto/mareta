@@ -26,18 +26,6 @@ npm run balance   # jugador automático que mide el ritmo de la partida
 npm run build     # versión para publicar, en dist/
 ```
 
-## Activar el inicio de sesión con Google
-
-El juego usa Firebase (Authentication y Firestore), que tiene un plan gratuito. Sin configurar, la partida se guarda solo en el navegador.
-
-1. Crea un proyecto en <https://console.firebase.google.com>.
-2. En **Authentication → Método de acceso**, activa **Google**.
-3. En **Authentication → Configuración → Dominios autorizados**, añade el dominio donde publiques, `alperonoberto.github.io`.
-4. En **Firestore Database**, crea la base de datos en modo producción y pega el contenido de `firestore.rules` en la pestaña **Reglas**.
-5. En **Configuración del proyecto → Tus apps**, registra una app web y copia sus valores en `src/cloud/config.js`.
-
-Esos valores son públicos por diseño: los datos los protegen las reglas, que solo dejan a cada cuenta leer y escribir su propia partida.
-
 ## Publicar en GitHub Pages
 
 En **Settings → Pages** del repositorio, elige **GitHub Actions** como origen. Cada cambio en `main` pasa los tests y se publica solo.

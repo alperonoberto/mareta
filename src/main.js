@@ -1,114 +1,25 @@
-import { Game, newState } from './core/game.js';
-import { derive } from './core/economy.js';
-import { createGrid } from './core/grid.js';
-import { demoTown } from './core/demo.js';
-import { TYPES } from './core/data.js';
-import { World } from './render/world.js';
-import { AudioEngine } from './audio/audio.js';
-import { UI } from './ui/ui.js';
-import { num } from './ui/format.js';
-import { CloudSync, store, loadLocal, saveLocal, isFresh, encode, decode } from './cloud/sync.js';
-import { configured, createFirebase } from './cloud/firebase.js';
+import '@fontsource-variable/grandstander/wght.css';
+import '@fontsource-variable/nunito/wght.css';
+import './ui/style.css';
 
-const $canvas = document.getElementById('mar');
-const saved = loadLocal(), fresh = isFresh(saved);
-let mine = fresh ? newState() : saved;                 // partida de la persona
-const game = new Game(fresh ? demoTown() : saved);      // en la portada, si no hay partida, se ve la ciudad de muestra
-let playing = false;
-
-const prefs = { music: 0.7, sfx: 0.8, mute: false, cycle: 'auto', ...store.get('mareta.prefs') };
-const audio = new AudioEngine();
-const world = new World($canvas, game);
-const applyPrefs = () => { audio.setMusic(prefs.mute ? 0 : prefs.music); audio.setSfx(prefs.mute ? 0 : prefs.sfx); world.setCycle(prefs.cycle); store.set('mareta.prefs', prefs); };
-
-// ---------- Guardado ----------
-const persist = () => { if (playing) saveLocal(game.s); };
-const loadState = (s) => { mine = s; if (playing) { game.load(s); welcome(); persist(); } else { if (!isFresh(s)) game.load(s); saveLocal(s); ui.titleEl?.remove(); ui.title(!isFresh(s)); } };
-const summary = (s) => ({ name: s.name, tier: s.tier, play: s.play, pop: derive(s, s.seed === game.grid.seed ? game.grid : createGrid(s.seed)).pop });
-let fb = null, sync = null;
-async function setupCloud() {
-  ui.setCloud({ configured: configured() }); if (!configured()) return;
+/* Entrada: comprueba que hay WebGL 2 antes de cargar el juego y, si no, lo explica en vez de dejar la página vacía. */
+function hasWebGL() {
   try {
-    fb = await createFirebase();
-    sync = new CloudSync({ adapter: fb, getState: () => (playing ? game.s : mine), summary, apply: loadState, ask: (a, b) => ui.askConflict(a, b), onStatus: (status, e) => ui.setCloud({ status, error: e?.code === 'unavailable' ? 'Sin conexión. Se reintentará solo.' : null }) });
-    fb.onUser((user) => { ui.setCloud({ user }); if (user) sync.login(user); else sync.logout(); });
-  } catch (e) { console.warn(e); ui.setCloud({ configured: false }); }
-}
-const AUTH_MSG = { 'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permítela y prueba otra vez', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase', 'auth/network-request-failed': 'Sin conexión con Google' };
-
-const ui = new UI(document.getElementById('ui'), game, {
-  start, sound: (n) => audio[n]?.(), prefs: applyPrefs, save: persist,
-  tool: (t, c) => { world.setTool(t, c); $canvas.classList.toggle('build', !!t); },
-  undo: () => game.undo(), demolish: (i) => game.demolish(i), showService: (k) => { world.showSvc = k; world.syncMarks(); }, screen: (x, y, z) => world.screen(x, y, z),
-  exportCode: () => encode(game.s), importCode: (t) => { const s = decode(t); if (!s) return false; loadState(s); return true; },
-  reset: () => { game.load(newState()); ui.renderAll(); persist(); sync?.push(true); },
-  signIn: () => fb?.signIn().catch((e) => { if (!/closed-by-user|cancelled/.test(e.code || '')) ui.toast(AUTH_MSG[e.code] || 'No se pudo entrar con Google. Prueba otra vez'); }),
-  signOut: async () => { persist(); await sync?.push(true); await fb?.signOut(); }, syncNow: () => sync?.push(true),
-}, prefs);
-Object.assign(ui.thumbs, world.thumbnails());
-
-function welcome() { const away = game.collectOffline(); if (away.secs > 300 && away.coins > 1) ui.offline(away); ui.renderAll(); }
-function start() {
-  audio.start(); applyPrefs(); playing = true;
-  if (game.s !== mine) game.load(mine);
-  world.titleView = false; world.resize(); ui.leaveTitle(); welcome(); intro.on = true; intro.t = 0; $canvas.focus({ preventScroll: true });
-  if (isFresh(game.s)) { ui.pickTool('casa'); ui.toast('Toca el agua para construir tu primera casa', true); }
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext(); // libera el contexto de prueba
+    return !!gl;
+  } catch { return false; }
 }
 
-// ---------- Reacciones ----------
-let citySoon = false; const soon = () => { citySoon = true; };
-game.on('load', () => { world.rebuildGrid(); world.hideHover(); world.life.bottle.visible = false; });
-game.on('built', (e) => { soon(); world.pop(e.i, e.lvl, TYPES[e.type].kind === 'ground'); audio.build(e.lvl, e.mode === 'new'); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); ui.fly(p.x, p.y - 18, '−' + num(e.cost)); ui.renderShelf(); });
-game.on('demolished', (e) => { soon(); world.puff(e.i, e.lvl); audio.demolish(); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); ui.fly(p.x, p.y, '+' + num(e.coins)); ui.renderShelf(); });
-game.on('undone', (e) => { soon(); world.puff(e.i, 0); audio.tap(); ui.renderShelf(); });
-game.on('upgraded', (u) => { audio.fanfare(); ui.toast(`${u.name}: ${u.desc[0].toLowerCase() + u.desc.slice(1)}`, true); ui.hit(); ui.renderAll(); });
-game.on('expanded', () => { audio.fanfare(); world.syncLines(); ui.toast('Las boyas se alejan: hay más sitio para construir', true); ui.renderShelf(); });
-game.on('quest', ({ q, reward }) => { audio.coin(4); ui.hit(); ui.toast(`Encargo cumplido: ${q.text[0].toLowerCase() + q.text.slice(1)}. +${num(reward)}`, true); });
-game.on('tier', (t) => { audio.fanfare(); world.confetti(); ui.tierUp(t); ui.renderShelf(); persist(); });
-game.on('bottle', (v) => { audio.coin(5); ui.hit(); world.sparkle(world.life.bottle.position); const b = world.life.bottle.position, p = world.screen(b.x, 0.6, b.z); ui.fly(p.x, p.y, '+' + num(v)); world.life.bottle.visible = false; bottleIn = 55 + Math.random() * 50; });
-game.on('sailed', (n) => { audio.fanfare(); world.confetti(); ui.renderAll(); ui.toast(`Cala nueva. Llevas ${num(n)} ${n === 1 ? 'concha' : 'conchas'} contigo`, true); persist(); sync?.push(true); });
+function notice(title, body) {
+  document.getElementById('ui').innerHTML = `<div class="veil"><div class="modal tile" role="alert"><h2>${title}</h2>${body}<div class="btns"><button class="btn sun" id="retry">Volver a intentar</button></div></div></div>`;
+  document.getElementById('retry').onclick = () => location.reload();
+}
+const noWebGL = () => notice('Mareta necesita gráficos 3D', `<p>Este navegador no tiene WebGL 2 disponible, así que no puede dibujar el pueblo. Prueba esto:</p>
+  <ul class="tips"><li>Actualiza el navegador.</li><li>Activa la aceleración por hardware en sus ajustes y reinícialo.</li><li>Abre Mareta en otro navegador o dispositivo.</li></ul>`);
 
-// ---------- Puntero: tocar construye, arrastrar mueve la cámara ----------
-let down = null; const fingers = new Set();
-$canvas.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, moved: false } : null; intro.on = false; });
-addEventListener('pointerup', (e) => { fingers.delete(e.pointerId); $canvas.classList.remove('drag'); });
-addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); down = null; });
-let hoverAt = null;
-$canvas.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 11 : 6)) { down.moved = true; $canvas.classList.add('drag'); } if (e.pointerType !== 'touch' && !e.buttons) hoverAt = [e.clientX, e.clientY]; });
-$canvas.addEventListener('pointerleave', () => { hoverAt = null; world.hideHover(); });
-$canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-$canvas.addEventListener('pointerup', (e) => {
-  const d = down; down = null; if (!playing || !d || d.moved || performance.now() - d.t > 700 || e.button !== d.b) return;
-  const r = world.pick(e.clientX, e.clientY); if (r.bottle) { game.collectBottle(); return; } if (r.cell < 0) { ui.closeSpot(); return; }
-  if (d.b === 2 || ui.tool === 'demoler') { if (game.s.cells[r.cell]) game.demolish(r.cell); }
-  else if (ui.tool) game.place(r.cell, ui.tool, ui.color);
-  else if (game.s.cells[r.cell]) { audio.tap(); ui.showSpot(r.cell); } else ui.closeSpot();
+if (!hasWebGL()) noWebGL();
+else import('./app.js').catch((e) => {
+  console.error(e);
+  if (/webgl/i.test(e?.message)) noWebGL(); else notice('Mareta no ha podido cargarse', '<p>Comprueba tu conexión y vuelve a intentarlo.</p>');
 });
-
-// ---------- Bucle ----------
-const intro = { on: false, t: 0 }; let last = performance.now(), uiT = 0, saveT = 0, cloudT = 0, bottleIn = 40;
-function frame(now) {
-  requestAnimationFrame(frame); if (world.locked) return;
-  const real = (now - last) / 1000; last = now; step(Math.min(real, 0.1), real); world.render();
-}
-function step(dt, real = dt) {
-  if (playing) {
-    if (real > 5) { const g = game.collectOffline(); if (g.secs > 300 && g.coins > 1) ui.offline(g); } else game.tick(real);
-    if (!world.life.bottle.visible && (bottleIn -= dt) < 0) { world.spawnBottle(); bottleIn = 30; }
-    if ((uiT += dt) > 0.12) { uiT = 0; ui.frame(); audio.layers = Math.min(4, 1 + game.s.tier); audio.night = world.night || 0; }
-    if ((saveT += dt) > 8) { saveT = 0; persist(); } if ((cloudT += dt) > 120) { cloudT = 0; sync?.push(); }
-  }
-  if (citySoon) { citySoon = false; world.syncCity(); world.syncLines(); world.refreshHover(); if (ui.spotEl && !game.s.cells[ui.spotCell]) ui.closeSpot(); }
-  if (hoverAt && playing) { const h = hoverAt; hoverAt = null; const r = world.pick(...h); $canvas.style.cursor = r.bottle ? 'pointer' : ''; world.setHover(r.bottle ? -1 : r.cell); }
-  if (!playing) { const a = 0.05 * dt, p = world.camera.position, x = p.x; p.x = x * Math.cos(a) - p.z * Math.sin(a); p.z = x * Math.sin(a) + p.z * Math.cos(a); }
-  else if (intro.on && (intro.t += dt) < 2.4) { const p = world.camera.position, T = world.controls.target, want = isFresh(game.s) || game.s.ring < 1 ? 19 : 26, d = p.distanceTo(T), k = 1 + (want / d - 1) * Math.min(1, dt * 1.8); p.sub(T).multiplyScalar(k).add(T); }
-  world.update(dt);
-}
-document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); sync?.push(); } });
-addEventListener('pagehide', persist); addEventListener('resize', () => world.resize());
-world.controls.listenToKeyEvents($canvas);
-
-ui.title(!fresh); applyPrefs(); setupCloud();
-world.titleView = true; world.camera.position.multiplyScalar(fresh ? 1.12 : 0.85 + game.s.ring * 0.13); world.resize();
-if (import.meta.env.DEV) window.mareta = { game, world, ui, audio, step, get sync() { return sync; } };
-requestAnimationFrame(frame);

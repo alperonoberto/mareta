@@ -1,6 +1,3 @@
-import '@fontsource-variable/grandstander/wght.css';
-import '@fontsource-variable/nunito/wght.css';
-import './style.css';
 import { icon } from './icons.js';
 import { num, rate, pct, time } from './format.js';
 import { TYPES, TYPE_KEYS, TABS, TIERS, TIER_HAPPINESS, UPGRADES, SERVICES, SERVICE_KEYS, HOUSE_COLORS, COLOR_NAMES, PRESTIGE_TIER, SHELL_BONUS } from '../core/data.js';
@@ -161,7 +158,7 @@ export class UI {
     const { status, user, configured, error } = this.cloud, g = this.root.querySelector('#tg'), t = this.root.querySelector('#ts');
     if (g) { g.hidden = !configured || !!user; g.className = 'btn soft'; g.innerHTML = icon('google') + 'Entrar con Google'; t.textContent = user ? `Sesión de ${user.name || user.email}` : configured ? 'Con tu cuenta, tu pueblo te sigue a cualquier dispositivo' : 'Tu pueblo se guarda solo en este navegador'; }
     const a = this.root.querySelector('#acc'); if (!a) return;
-    if (!configured) a.innerHTML = `<h3>Guardado</h3><p class="muted">La partida se guarda sola en este navegador. El inicio de sesión con Google se activa al configurar Firebase.</p>`;
+    if (!configured) a.innerHTML = `<h3>Guardado</h3><p class="muted">La partida se guarda sola en este navegador.</p>`;
     else if (!user) a.innerHTML = `<h3>Guardado</h3><p class="muted">Entra con Google para seguir tu pueblo desde cualquier dispositivo.</p><div class="btns"><button class="btn soft" data-a="google">${icon('google')}Entrar con Google</button></div>`;
     else a.innerHTML = `<h3>Guardado en tu cuenta</h3><div class="who"><span class="av">${esc((user.name || user.email || '?')[0].toUpperCase())}</span><span><b>${esc(user.name || user.email)}</b><br><span class="muted">${{ syncing: 'Guardando…', ok: 'Todo guardado', error: error || 'No se pudo guardar. Se reintentará solo.' }[status] || ''}</span></span></div><div class="btns"><button class="btn soft" data-a="sync">${icon('nube')}Guardar ahora</button><button class="btn soft" data-a="signout">Cerrar sesión</button></div>`;
   }
