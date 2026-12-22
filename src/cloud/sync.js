@@ -58,6 +58,8 @@ export class CloudSync {
     const uid = this.user.uid, remote = await this.adapter.load(), local = this.getState(), m = this.meta;
     if (this.user?.uid !== uid) return;
     const data = remote && sanitize(typeof remote.data === 'string' ? JSON.parse(remote.data) : remote.data);
+    // Partida de una versión más nueva del juego: ni se carga ni se pisa
+    if (remote && !data) { const e = new Error('Partida ilegible'); e.code = 'newer'; throw e; }
     if (!data) { this.base = remote?.rev || 0; this.ready = true; if (!isFresh(local)) await this.push(true); else this.onStatus('ok'); return; }
     const known = m.uid === uid, touched = known ? Math.abs(local.play - m.play) > 20 : !isFresh(local);
     this.base = remote.rev;

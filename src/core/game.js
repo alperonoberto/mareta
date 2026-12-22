@@ -39,7 +39,7 @@ export class Game {
 
   cost(type) { return costOf(type, this.d.count[type]); }
 
-  place(i, type, color = -1) {
+  place(i, type, color = -1, stroke = null) {
     const r = canPlace(this.s, this.grid, this.d, i, type);
     if (!r.ok) { this.emit('deny', r.why); return false; }
     const cost = this.cost(type);
@@ -48,16 +48,16 @@ export class Game {
     this.s.coins -= cost;
     if (r.mode === 'stack') this.s.cells[i].push([type, this.pickColor(i, type, color)]);
     else this.s.cells[i] = [[type, this.pickColor(i, type, color)]];
-    this.remember({ i, before, coins: cost });
+    this.remember({ i, before, coins: cost, stroke });
     this.refresh();
-    this.emit('built', { i, type, lvl: r.lvl, mode: r.mode, cost });
+    this.emit('built', { i, type, lvl: r.lvl, mode: r.mode, cost, stroke });
     this.checkProgress();
     return true;
   }
   pickColor(i, type, color) {
-    if (type !== 'casa') return 0;
+    if (!TYPES[type].colors) return 0;
     if (color >= 0) return color;
-    const below = this.s.cells[i]?.filter((f) => f[0] === 'casa').pop();
+    const below = this.s.cells[i]?.filter((f) => TYPES[f[0]].colors).pop();
     if (below) return below[1];
     return Math.floor(hash(i, this.s.seed) * HOUSE_COLORS.length);
   }
@@ -80,7 +80,7 @@ export class Game {
     this.emit('demolished', { i, type, lvl: before.length - 1, coins });
     return true;
   }
-  remember(h) { this.history.push(h); if (this.history.length > 30) this.history.shift(); }
+  remember(h) { this.history.push(h); if (this.history.length > 80) this.history.shift(); }
   undo() {
     const h = this.history[this.history.length - 1];
     if (!h) return false;
@@ -88,6 +88,11 @@ export class Game {
     this.history.pop();
     this.s.coins += h.coins;
     if (h.before) this.s.cells[h.i] = h.before; else delete this.s.cells[h.i];
+    // Una vía trazada de un tirón se deshace entera
+    while (h.stroke && this.history.at(-1)?.stroke === h.stroke) {
+      const p = this.history.pop(); this.s.coins += p.coins;
+      if (p.before) this.s.cells[p.i] = p.before; else delete this.s.cells[p.i];
+    }
     this.refresh();
     this.emit('undone', { i: h.i });
     return true;

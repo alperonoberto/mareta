@@ -3,6 +3,7 @@ import { Writer, K } from './writer.js';
 import { toGeometry } from './materials.js';
 import { QUAY } from './builder.js';
 import { TYPES, SERVICES } from '../core/data.js';
+import { hash } from '../core/rng.js';
 
 const TAU = Math.PI * 2;
 
@@ -13,6 +14,7 @@ export class Life {
     this.root = new THREE.Group(); scene.add(this.root);
     this.movers = []; this.smoke = []; this.smokeT = 0;
     this.geo = { sail: sailboat('#e8604c'), sail2: sailboat('#f5c64b'), sail3: sailboat('#5b82b8'), dinghy: dinghy(), blades: blades(), wheel: wheel(), cabin: cabin(), bottle: bottle(), gull: gull() };
+    this.cars = []; this.rides = new THREE.Group(); scene.add(this.rides); this.carGeo = ['#e8604c', '#f5c64b', '#4f9d9a', '#5b82b8', '#fbf6ea', '#c78bc4'].map((c, i) => (i % 3 === 2 ? van(c) : car(c))); this.busGeo = bus();
     this.boats = [];
     for (let i = 0; i < 5; i++) {
       const m = this.mesh(this.geo[['sail', 'sail2', 'sail3'][i % 3]]); m.scale.setScalar(1.15);
@@ -51,13 +53,54 @@ export class Life {
       else if (e.t === 'jet') { let k = 0; this.movers.push((t, n, dt) => { k += dt; if (k > 0.16) { k = 0; const a = Math.random() * TAU; this.fx.emit({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 0.22, vz: Math.sin(a) * 0.22, vy: 0.75, g: -2.6, life: 0.6, size: 0.045, color: '#e6fbff', a: 0.85 }); } }); }
       else if (e.t === 'notes') { let k = 0; this.movers.push((t, n, dt) => { k += dt; if (k > 1.5) { k = 0; this.fx.emit({ x: e.x + (Math.random() - 0.5) * 0.4, y: e.y, z: e.z + (Math.random() - 0.5) * 0.4, vy: 0.4, vx: (Math.random() - 0.5) * 0.25, life: 2.4, size: 0.24, shape: 2, color: ['#e8604c', '#4f7fc0', '#f5b53d'][Math.floor(Math.random() * 3)] }); } }); }
     }
-    // Vecinos paseando por plazas, jardines, fuentes…
-    const open = (i) => { const f = game.s.cells[i]; return !!f && ['plaza', 'jardin', 'fuente', 'mercado', 'quiosco', 'lonja'].includes(f[0][0]); };
+    this.syncTraffic();
+    // Vecinos paseando por plazas, calles, jardines, fuentes…
+    const open = (i) => { const f = game.s.cells[i]; return !!f && ['plaza', 'jardin', 'fuente', 'mercado', 'quiosco', 'lonja', 'camino', 'calle', 'puente', 'parada'].includes(f[0][0]); };
     this.open = open;
     this.places = Object.keys(game.s.cells).map(Number).filter(open);
     const want = Math.min(60, this.places.length * 3, Math.ceil(game.d.pop / 5));
     this.folk = this.folk.filter((f) => open(f.cell)).slice(0, want);
     while (this.folk.length < want) { const cell = this.places[Math.floor(Math.random() * this.places.length)]; this.folk.push(this.spot({ cell, wait: Math.random() * 4, v: 0.32 + Math.random() * 0.2 }, true)); }
+  }
+  /* Tráfico: coches por calles, puentes y carreteras; un autobús por cada red con dos paradas. */
+  syncTraffic() {
+    const net = this.game.d.net, ok = (i) => !!net.roads.get(i)?.drive;
+    this.next = (from, at) => { // siguiente tramo: evita dar la vuelta y prefiere vías rápidas
+      const opts = this.game.grid.cells[at].n.filter((j) => j >= 0 && j !== from && ok(j)); if (!opts.length) return ok(from) ? from : -1;
+      const w = opts.map((j) => net.roads.get(j).drive), sum = w.reduce((a, b) => a + b, 0); let r = Math.random() * sum; for (let k = 0; k < opts.length; k++) if ((r -= w[k]) <= 0) return opts[k]; return opts[0];
+    };
+    const lanes = [...net.roads.keys()].filter((i) => ok(i) && this.next(-1, i) >= 0), buses = new Map();
+    for (const i of lanes) if (net.bus(i)) buses.set(net.comp.get(i), i);
+    const want = Math.min(16, Math.floor(lanes.length / 4)), all = want + Math.min(3, buses.size);
+    this.cars = this.cars.filter((v) => { const keep = ok(v.at) && ok(v.to) && this.game.grid.cells[v.at].n.includes(v.to) && (!v.bus || net.bus(v.at)); if (!keep) this.rides.remove(v.m); return keep; });
+    const add = (at, bus) => { const m = this.mesh(bus ? this.busGeo : this.carGeo[Math.floor(Math.random() * 6)]); this.rides.add(m); const to = this.next(-1, at); this.cars.push({ m, bus, from: to, at, to, t: Math.random(), v: 0.85 + Math.random() * 0.3, stop: 0 }); };
+    for (const [id, i] of [...buses].slice(0, 3)) if (!this.cars.some((v) => v.bus && net.comp.get(v.at) === id)) add(i, true);
+    while (this.cars.length > all) this.rides.remove(this.cars.splice(this.cars.findIndex((v) => !v.bus), 1)[0].m);
+    while (lanes.length && this.cars.filter((v) => !v.bus).length < want) add(lanes[Math.floor(hash(this.cars.length, lanes.length, this.game.s.seed) * lanes.length)], false);
+  }
+  /* Punto del recorrido dentro de una parcela: entra por un lado, pasa por el centro y sale por otro, por la derecha. */
+  lane(v, t, out) {
+    const g = this.game.grid, c = g.cells[v.at], mid = (j) => { const e = g.edges[c.e[c.n.indexOf(j)]] , a = g.vertices[e.a], b = g.vertices[e.b]; return [(a.x + b.x) / 2, (a.z + b.z) / 2]; };
+    const A = v.from === v.to ? [c.x, c.z] : mid(v.from), B = mid(v.to), q = 1 - t; // si viene de dar la vuelta, arranca en el centro
+    const x = q * q * A[0] + 2 * q * t * c.x + t * t * B[0], z = q * q * A[1] + 2 * q * t * c.z + t * t * B[1], dx = q * (c.x - A[0]) + t * (B[0] - c.x), dz = q * (c.z - A[1]) + t * (B[1] - c.z), l = Math.hypot(dx, dz) || 1;
+    out.a = Math.atan2(dx, dz); out.x = x - dz / l * 0.13; out.z = z + dx / l * 0.13; out.l = 2 * l; return out;
+  }
+  drive(dt) {
+    const net = this.game.d.net, p = this.tmp ||= {};
+    for (const v of this.cars) {
+      if (v.stop > 0) { v.stop -= dt; continue; }
+      this.lane(v, v.t, p);
+      const near = this.cars.some((o) => o !== v && !(o.stop > 9) && (o.m.position.x - p.x) * Math.sin(p.a) + (o.m.position.z - p.z) * Math.cos(p.a) > 0.05 && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < 0.42 && Math.cos(o.a - p.a) > 0.5); // no se echa encima del de delante
+      const sp = (net.roads.get(v.at)?.drive || 0.7) * v.v * (v.bus ? 0.75 : 1) * (near ? 0 : 1); v.t += sp * dt / Math.max(0.35, p.l);
+      if (v.t >= 1) {
+        const nx = this.next(v.at, v.to); if (nx < 0) { v.t = 0; continue; }
+        v.from = v.at; v.at = v.to; v.to = nx; v.t = 0;
+        if (v.bus && this.game.grid.cells[v.at].n.some((j) => this.game.s.cells[j]?.[0][0] === 'parada')) v.wait = true;
+      } else if (v.wait && v.t > 0.4) { v.wait = false; v.stop = 2.2; }
+      this.lane(v, Math.min(1, v.t), p);
+      let d = p.a - (v.a ?? p.a); d = Math.atan2(Math.sin(d), Math.cos(d)); v.a = (v.a ?? p.a) + d * Math.min(1, dt * 9);
+      v.m.position.set(p.x, QUAY + 0.018, p.z); v.m.rotation.y = v.a;
+    }
   }
   spot(f, init) {
     const c = this.game.grid.cells[f.cell], a = Math.random() * TAU, r = c.r * (0.5 + Math.random() * 0.32);
@@ -78,6 +121,7 @@ export class Life {
       g.m.rotation.set(0, -g.a - Math.PI / 2, 0.25); const flap = Math.sin(t * 7 + g.r) * (Math.sin(t * 0.5 + g.r) > 0.2 ? 0.5 : 0.08); g.m.scale.set(1, 1 + flap * 2.4, 1);
     }
     for (const m of this.movers) m(t, night, dt);
+    this.drive(dt);
     this.smokeT += dt;
     if (this.smokeT > 0.28 && this.smoke.length) {
       this.smokeT = 0;
@@ -114,6 +158,13 @@ function sailboat(c) {
   w.tri([0.02, 1.42, 0], [0.02, 0.34, 0], [-0.52, 0.34, 0.1], '#fffaf0', [0, 0, 1]); w.tri([0.09, 1.3, 0], [0.09, 0.32, 0], [0.55, 0.26, 0.06], c, [0, 0, 1]);
   return toGeometry(w);
 }
+/* Vehículos: miran hacia +z */
+function wheels(w, zs, x) { for (const z of zs) for (const s of [-1, 1]) w.box(x * s, 0.035, z, 1, 0, 0.014, 0.035, 0.035, '#3f4657', false); }
+function lights(w, x, y, z0, z1) { for (const s of [-1, 1]) { w.with(K.lamp, 0, () => w.box(x * s, y, z1, 1, 0, 0.02, 0.016, 0.006, '#fff0b8', false)); w.box(x * s, y, z0, 1, 0, 0.018, 0.014, 0.006, '#d9483b', false); } }
+function car(c) { const w = new Writer(-2); w.box(0, 0.075, 0, 1, 0, 0.082, 0.04, 0.165, c, false); w.box(0, 0.145, -0.015, 1, 0, 0.068, 0.034, 0.085, '#bfe3ec', false); w.box(0, 0.185, -0.015, 1, 0, 0.072, 0.01, 0.09, c); wheels(w, [-0.1, 0.1], 0.078); lights(w, 0.052, 0.08, -0.167, 0.167); return toGeometry(w); }
+function van(c) { const w = new Writer(-2); w.box(0, 0.12, -0.04, 1, 0, 0.085, 0.085, 0.15, c, false); w.box(0, 0.095, 0.14, 1, 0, 0.08, 0.06, 0.05, '#fbf6ea', false); w.box(0, 0.125, 0.175, 1, 0, 0.066, 0.025, 0.02, '#bfe3ec', false); w.box(0, 0.12, -0.04, 1, 0, 0.087, 0.018, 0.12, '#fbf6ea', false); wheels(w, [-0.12, 0.12], 0.08); lights(w, 0.052, 0.065, -0.192, 0.192); return toGeometry(w); }
+function bus() { const w = new Writer(-2); w.box(0, 0.095, 0, 1, 0, 0.1, 0.055, 0.29, '#e8604c', false); w.with(K.glass, 0.97, () => w.box(0, 0.19, 0, 1, 0, 0.096, 0.045, 0.283, '#bfe3ec', false)); for (let i = 0; i < 6; i++) w.box(0, 0.19, -0.285 + i * 0.114, 1, 0, 0.1, 0.045, 0.01, TRIMC, false); w.box(0, 0.245, 0, 1, 0, 0.102, 0.014, 0.292, TRIMC, false); wheels(w, [-0.18, 0.18], 0.096); lights(w, 0.066, 0.085, -0.292, 0.292); return toGeometry(w); }
+const TRIMC = '#fff8ec';
 function dinghy() { const w = new Writer(-2); hull(w, 0.62, 0.27, 0.11, '#5b82b8', '#fbf6ea'); w.box(-0.05, 0.1, 0, 0, 1, 0.11, 0.01, 0.03, '#8a5a3c', false); return toGeometry(w); }
 function blades() {
   const w = new Writer(-2);

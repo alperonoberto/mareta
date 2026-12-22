@@ -135,7 +135,7 @@ export class World {
     if (!this.shoreCv) { this.shoreCv = document.createElement('canvas'); this.shoreCv.width = this.shoreCv.height = N; this.shoreData = new Uint8Array(N * N * 4); const t = this.shoreTex = new THREE.DataTexture(this.shoreData, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; waterUniforms.uShore.value = t; }
     const x = this.shoreCv.getContext('2d', { willReadFrequently: true }), g = this.grid; x.fillStyle = '#000'; x.fillRect(0, 0, N, N); x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 0.6;
     const T = (v) => (v / S + 0.5) * N;
-    for (const k in this.game.s.cells) { x.beginPath(); g.cells[k].v.forEach((v, j) => { const V = g.vertices[v]; j ? x.lineTo(T(V.x), T(V.z)) : x.moveTo(T(V.x), T(V.z)); }); x.closePath(); x.fill(); x.stroke(); }
+    for (const k in this.game.s.cells) { if (TYPES[this.game.s.cells[k][0][0]].water) continue; x.beginPath(); g.cells[k].v.forEach((v, j) => { const V = g.vertices[v]; j ? x.lineTo(T(V.x), T(V.z)) : x.moveTo(T(V.x), T(V.z)); }); x.closePath(); x.fill(); x.stroke(); }
     const im = x.getImageData(0, 0, N, N).data, D = new Float32Array(N * N), u = S / N;
     for (let i = 0; i < N * N; i++) D[i] = im[i * 4] > 127 ? 0 : im[i * 4] > 0 ? (1 - im[i * 4] / 255) * 1 : 1e3;
     const a = 1, b = Math.SQRT2, at = (i, j) => (i < 0 || j < 0 || i >= N || j >= N ? 1e3 : D[j * N + i]);
@@ -148,6 +148,11 @@ export class World {
   // ---------- Herramienta activa ----------
   setTool(tool, color = -1) { this.tool = tool; this.toolColor = color; this.syncMarks(); this.refreshHover(true); }
   syncMarks() {
+    if (TYPES[this.tool]?.road && !this.showSvc) { // con una vía elegida: qué edificios están conectados
+      const d = this.game.d, L = [[], []]; for (const k in this.game.s.cells) { const i = +k; if (d.net.roads.has(i) || ['plaza', 'jardin'].includes(this.game.s.cells[k][0][0])) continue; const c = this.grid.cells[i]; L[c.n.some((j) => d.net.roads.has(j)) ? 0 : 1].push(c.x, this.topOf(i) + 0.5, c.z); }
+      this.marks.forEach((m, k) => { m.visible = L[k].length > 0; m.geometry.dispose(); m.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(L[k], 3)); });
+      return;
+    }
     const svc = this.showSvc || (this.tool && TYPES[this.tool]?.svc), y = (i) => QUAY + this.builder.height[i] * FLOOR + 0.75;
     const L = [[], []]; if (svc) for (const h of this.game.d.homes) L[h.has[svc] ? 0 : 1].push(h.x, y(h.i), h.z);
     this.marks.forEach((m, k) => { m.visible = !!svc && L[k].length > 0; m.geometry.dispose(); m.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(L[k], 3)); });
@@ -167,7 +172,7 @@ export class World {
     if (cell < 0) { const p = ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), 0), hit); if (p) { cell = cellAt(g, p.x, p.z); this.waterPoint = p.clone(); } }
     return { cell };
   }
-  topOf(i) { const h = this.builder.height[i], f = this.game.s.cells[i], t = f[f.length - 1][0]; return QUAY + h * FLOOR + (TYPES[t].kind === 'floor' ? 0.3 : { plaza: 0.02, campanario: 3.6, faro: 3.5, noria: 2.6, observatorio: 2, molino: 1.8 }[t] ?? 0.5); }
+  topOf(i) { const h = this.builder.height[i], f = this.game.s.cells[i], t = f[f.length - 1][0]; return QUAY + h * FLOOR + (TYPES[t].kind === 'floor' ? 0.3 : { plaza: 0.02, campanario: 3.6, faro: 3.5, noria: 2.6, observatorio: 2, molino: 1.8, camino: 0.02, calle: 0.02, carretera: 0.02, puente: 0.1, casita: 0.9, palafito: 0.95, palacete: 1.8, ayuntamiento: 2.2, huerto: 0.2, invernadero: 0.8 }[t] ?? 0.5); }
 
   setHover(cell) { if (cell === this.hover) return; this.hover = cell; this.refreshHover(); }
   refreshHover() {
@@ -209,6 +214,11 @@ export class World {
     const s = this.game.s, R = RING_RADIUS[s.ring];
     for (let k = 0; k < 60; k++) { const a = Math.random() * 6.283, d = Math.random() * (R + 1), x = Math.cos(a) * d, z = Math.sin(a) * d, i = cellAt(this.grid, x, z); if ((i < 0 || !s.cells[i]) && !(i >= 0 && this.grid.cells[i].around.some((j) => s.cells[j]) && k < 40)) { this.life.bottle.position.set(x, 0, z); this.life.bottle.visible = true; return true; } }
     return false;
+  }
+  /* Al trazar vías, el botón izquierdo o un dedo dibujan; la cámara se mueve con el botón central, dos dedos o WASD. */
+  setPainting(on) {
+    const c = this.controls; c.mouseButtons = { LEFT: on ? null : THREE.MOUSE.PAN, MIDDLE: on ? THREE.MOUSE.PAN : THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    c.touches = { ONE: on ? null : THREE.TOUCH.PAN, TWO: on ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE };
   }
   setCycle(c) { this.cycle = c; }
   /* Desplaza la cámara según hacia dónde mira: x derecha, y adelante. Más deprisa cuanto más lejos está. Devuelve si se mueve. */
@@ -273,14 +283,13 @@ export class World {
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50), cv = document.createElement('canvas'); cv.width = cv.height = size; const x = cv.getContext('2d');
     r.setPixelRatio(1); r.setSize(size, size, false); r.setClearColor(0, 0); const night = uniforms.uNight.value; uniforms.uNight.value = 0; const sh = r.shadowMap.enabled; r.shadowMap.enabled = false;
     const mat = cityMaterial(); r.clippingPlanes = [new THREE.Plane(new V3(0, 1, 0), -0.02)];
-    const shot = (key, floors, seed = 11) => {
-      const b = new Builder(grid, seed); b.prepare({ 0: floors }); const w = b.build(0), g = new THREE.Group(); g.add(new THREE.Mesh(toGeometry(w), mat));
+    const shot = (key, floors, seed = 11, road = false) => {
+      const b = new Builder(grid, seed); if (road) b.road = (i) => i === -2; grid.cells[0].n = road ? [-1, -2, -1, -2] : [-1, -1, -1, -1]; b.prepare({ 0: floors }); const w = b.build(0), g = new THREE.Group(); g.add(new THREE.Mesh(toGeometry(w), mat));
       for (const a of w.anim) { const m = a.t === 'sails' ? new THREE.Mesh(this.life.geo.blades, mat) : a.t === 'wheel' ? new THREE.Mesh(this.life.geo.wheel, mat) : null; if (m) { m.position.set(a.x, a.y, a.z); m.rotation.y = -a.a + (a.t === 'sails' ? Math.PI / 2 : 0); m.rotation.z = 0.4; g.add(m); } }
       sc.add(g); const bx = new THREE.Box3().setFromObject(g); bx.min.y = 0; const ctr = bx.getCenter(new V3()), h = bx.max.y - bx.min.y, q = Math.max(h * 0.62, 0.95) * pad; Object.assign(cam, { left: -q, right: q, top: q, bottom: -q }); cam.updateProjectionMatrix(); cam.position.set(ctr.x + 6, ctr.y + 5, ctr.z + 8); cam.lookAt(ctr.x, ctr.y, ctr.z);
       r.render(sc, cam); x.clearRect(0, 0, size, size); x.drawImage(r.domElement, 0, 0, size, size); out[key] = cv.toDataURL('image/png'); sc.remove(g);
     };
-    for (const t in TYPES) shot(t, TYPES[t].kind === 'floor' && t === 'casa' ? [[t, 1]] : [[t, 0]], t === 'molino' ? 5 : 11);
-    HOUSE_COLORS.forEach((_, i) => shot('casa' + i, [['casa', i]]));
+    for (const t in TYPES) { shot(t, [[t, TYPES[t].colors ? { casita: 2, palafito: 0, pisos: 3 }[t] ?? 1 : 0]], t === 'molino' ? 5 : 11, !!TYPES[t].road); if (TYPES[t].colors) HOUSE_COLORS.forEach((_, i) => shot(t + i, [[t, i]])); }
     uniforms.uNight.value = night; r.shadowMap.enabled = sh; r.clippingPlanes = []; this.resize(); return out;
   }
 }

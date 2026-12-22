@@ -130,7 +130,7 @@ export class UI {
     for (const t of TYPE_KEYS) {
       const T = TYPES[t]; if (T.tab !== this.tab) continue;
       if (T.tier > s.tier) { box.append(el(`<button class="card lock" data-locked="${TIERS[T.tier].name}"><img alt="" src="${this.thumbs[t] || ''}"><span class="nm">${T.name}</span><span class="pr">${TIERS[T.tier].name}</span></button>`)); continue; }
-      const full = T.max && d.count[t] >= T.max, cost = this.game.cost(t), img = t === 'casa' && this.color >= 0 ? this.thumbs['casa' + this.color] : this.thumbs[t];
+      const full = T.max && d.count[t] >= T.max, cost = this.game.cost(t), img = T.colors && this.color >= 0 ? this.thumbs[t + this.color] : this.thumbs[t];
       const c = el(`<button class="card" data-type="${t}" aria-pressed="${this.tool === t}"><img alt="" src="${img || ''}"><span class="ct n">${d.count[t] || ''}</span><span class="nm">${T.name}</span><span class="pr n">${full ? 'Completo' : icon('moneda') + num(cost)}</span></button>`); box.append(c); if (!full) this.cardEls.push({ el: c, cost });
     }
     if (this.tab === 'hogar' && ringCost(s) < Infinity) { const c = el(`<button class="card" data-a="expand" title="Aleja las boyas para construir más lejos"><span class="big">${icon('boya')}</span><span class="nm">Ampliar bahía</span><span class="pr n">${icon('moneda')}${num(ringCost(s))}</span></button>`); box.append(c); this.cardEls.push({ el: c, cost: ringCost(s) }); }
@@ -139,7 +139,7 @@ export class UI {
   renderInfo() {
     const i = this.$('info'), T = TYPES[this.tool]; this.waitEl = null; i.hidden = !this.tool; if (!this.tool) return;
     if (!T) { i.innerHTML = '<b>Demoler</b><span class="ds">Quita la planta de arriba y recupera la mitad de lo que cuesta.</span>'; return; }
-    i.innerHTML = `<b>${T.name}</b><span class="ds">${T.desc}</span>${this.tool === 'casa' ? `<span class="swatches"><button class="sw auto" data-color="-1" title="Color al azar" aria-label="Color al azar" aria-pressed="${this.color < 0}"></button>${HOUSE_COLORS.map((c, k) => `<button class="sw" style="background:${c}" data-color="${k}" title="${COLOR_NAMES[k]}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${this.color === k}"></button>`).join('')}</span>` : ''}<span class="muted n" id="wt"></span>`;
+    i.innerHTML = `<b>${T.name}</b><span class="ds">${T.desc}${T.road ? ' <b class="tip">Arrastra para trazarla.</b>' : ''}</span>${T.colors ? `<span class="swatches"><button class="sw auto" data-color="-1" title="Color al azar" aria-label="Color al azar" aria-pressed="${this.color < 0}"></button>${HOUSE_COLORS.map((c, k) => `<button class="sw" style="background:${c}" data-color="${k}" title="${COLOR_NAMES[k]}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${this.color === k}"></button>`).join('')}</span>` : ''}<span class="muted n" id="wt"></span>`;
     this.waitEl = this.$('wt');
   }
 
@@ -159,7 +159,7 @@ export class UI {
       <div class="row"><span>Luz</span><span class="seg">${[['auto', 'Ciclo'], ['dia', 'Día'], ['tarde', 'Tarde'], ['noche', 'Noche']].map(([k, n]) => `<button data-cycle="${k}" aria-pressed="${P.cycle === k}">${n}</button>`).join('')}</span></div>
       <div class="sec" id="acc"></div>
       <div class="sec"><h3>Esta partida</h3><p class="muted n">${time(s.play)} jugados, ${num(s.earned)} monedas ganadas${s.voyages ? `, ${s.voyages} ${s.voyages === 1 ? 'travesía' : 'travesías'}` : ''}.</p><div class="btns"><button class="btn soft" data-a="code">Copia con código</button><button class="btn red" data-a="reset">Empezar de cero</button></div></div>
-      <div class="sec"><h3>Cómo se maneja</h3><p class="muted">Arrastra o usa WASD para moverte, rueda o pellizco para acercarte, botón derecho o dos dedos para girar. Teclas: 1 a 9 eligen edificio, X demuele, Z deshace, M silencia y Esc suelta.</p></div>`;
+      <div class="sec"><h3>Cómo se maneja</h3><p class="muted">Arrastra o usa WASD para moverte, rueda o pellizco para acercarte, botón derecho o dos dedos para girar. Con una vía elegida, arrastrar la dibuja: muévete con WASD, el botón central o dos dedos. Teclas: 1 a 9 eligen edificio, X demuele, Z deshace, M silencia y Esc suelta.</p></div>`;
     }
     if (body.innerHTML !== html) { const y = body.scrollTop; body.innerHTML = html; body.scrollTop = y; } if (this.sheet === 'ajustes') this.renderAccount();
   }
@@ -178,10 +178,15 @@ export class UI {
     const { s, d, grid } = this.game, f = s.cells[i]; this.closeSpot(); if (!f) return; this.spotCell = i; const c = grid.cells[i], h = d.homes.find((x) => x.i === i), n = {}; for (const [t] of f) n[t] = (n[t] || 0) + 1;
     const shop = d.shops.filter((x) => x.i === i), top = f[f.length - 1][0];
     this.spotEl = el(`<section class="spot tile"><button class="x" data-a="closespot" aria-label="Cerrar">${icon('cerrar')}</button><h2>${f.length > 1 ? `Edificio de ${f.length} plantas` : TYPES[top].name}</h2>
-      <ul style="margin-top:7px">${f.length > 1 ? Object.entries(n).map(([t, k]) => `<li><span>${TYPES[t].name}</span><span class="n">${k}</span></li>`).join('') : ''}${h ? `<li><span>Vecinos</span><b class="n">${h.n}</b></li>` : ''}${shop.filter((x) => x.near !== undefined).map((x) => `<li><span>Clientes cerca</span><b class="n">${x.near} de ${TYPES[x.t].customers}</b></li>`).join('')}${shop.filter((x) => x.sea !== undefined).map((x) => `<li><span>Lados al mar</span><b class="n">${x.sea}</b></li>`).join('')}${d.per[i] ? `<li><span>Gana</span><b class="n">${rate(d.per[i])} por segundo</b></li>` : ''}</ul>
+      <ul style="margin-top:7px">${f.length > 1 ? Object.entries(n).map(([t, k]) => `<li><span>${TYPES[t].name}</span><span class="n">${k}</span></li>`).join('') : ''}${h ? `<li><span>Vecinos</span><b class="n">${h.n}</b></li>` : ''}${shop.filter((x) => x.near !== undefined).map((x) => `<li><span>Clientes cerca</span><b class="n">${x.near} de ${TYPES[x.t].customers}</b></li>`).join('')}${shop.filter((x) => x.sea !== undefined).map((x) => `<li><span>Lados al mar</span><b class="n">${x.sea}</b></li>`).join('')}${shop.filter((x) => x.jewels !== undefined).map((x) => `<li><span>Joyas que atraen turistas</span><b class="n">${x.jewels}</b></li>`).join('')}${h || shop.length || TYPES[top].svc ? `<li><span>Conectado</span><b>${this.link(i, !!h)}</b></li>` : ''}${d.per[i] ? `<li><span>Gana</span><b class="n">${rate(d.per[i])} por segundo</b></li>` : ''}</ul>
       ${!h && !d.per[i] ? `<p style="font-size:14px" class="muted">${TYPES[top].desc}</p>` : ''}${h ? `<div class="chips">${SERVICE_KEYS.map((k) => `<span class="${h.has[k] ? '' : d.needs.includes(k) ? 'no' : 'off'}" title="${SERVICES[k].name}: ${h.has[k] ? 'sí' : 'no llega'}">${icon(SERVICES[k].icon)}</span>`).join('')}</div>${d.needs.some((k) => !h.has[k]) ? `<p style="font-size:13px" class="muted">${SERVICES[d.needs.find((k) => !h.has[k])].hint} cerca.</p>` : ''}` : ''}
       <button class="btn red" data-a="razespot">Demoler ${f.length > 1 ? 'una planta' : ''}, +${num(this.game.refund(i))}</button></section>`);
-    this.hud.append(this.spotEl); const p = this.act.screen(c.x, 1.4, c.z), r = this.spotEl.getBoundingClientRect(), o = this.root.getBoundingClientRect(); p.x -= o.left; p.y -= o.top; this.spotEl.style.left = Math.max(12, Math.min(innerWidth - r.width - 84, p.x + 46)) + 'px'; this.spotEl.style.top = Math.max(12, Math.min(innerHeight - r.height - 190, p.y - r.height / 2)) + 'px';
+    this.hud.append(this.spotEl); const p = this.act.screen(c.x, 1.4, c.z), r = this.spotEl.getBoundingClientRect(), o = this.root.getBoundingClientRect(); p.x -= o.left; p.y -= o.top; this.spotEl.style.left = Math.max(12, Math.min(innerWidth - r.width - 84, p.x + 46)) + 'px'; this.spotEl.style.top = Math.max(Math.min(98, innerHeight - r.height - 12), Math.min(innerHeight - r.height - 190, p.y - r.height / 2)) + 'px';
+  }
+  /* Mejor vía que toca la parcela y lo que aporta */
+  link(i, home) {
+    const net = this.game.d.net, vs = this.game.grid.cells[i].n.map((j) => net.roads.get(j)).filter(Boolean); if (!vs.length) return 'Sin vía';
+    const v = net.link(i, home), T = vs.sort((a, b) => b.link - a.link)[0]; return v ? `${vs.find((x) => x.link === v)?.name || T.name}, +${pct(v)}` : `${T.name}, con ruido`;
   }
   closeSpot() { this.spotEl?.remove(); this.spotEl = null; }
   toast(m, good) { if (!m) return; const b = this.root.querySelector('.toasts'); if (b.lastElementChild?.textContent === m && !b.lastElementChild.classList.contains('out')) return; const t = el(`<div class="toast ${good ? 'good' : ''}"></div>`); t.textContent = m; b.append(t); if (b.children.length > 3) b.firstElementChild.remove(); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 2600); }

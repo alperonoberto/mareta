@@ -36,3 +36,5 @@ test('los datos corruptos o manipulados se descartan', () => {
   const s = sanitize({ v: 1, seed: 3, coins: NaN, tier: 500, ring: -4, name: '<img onerror=x>'.repeat(9), up: ['nope', 'pint1', 'pint1'], cells: { 1: [['bomba', 0], ['casa', 99]], x: [['casa', 0]], 2: 'hola', 3: [['faro', 0], ['casa', 0]], __proto__: [['casa', 0]] } });
   assert.equal(s.coins, 0); assert.equal(s.tier, 8); assert.equal(s.ring, 0); assert.ok(s.name.length <= 22); assert.deepEqual(s.up, ['pint1']); assert.deepEqual(Object.keys(s.cells), ['1', '3']); assert.deepEqual(s.cells[1], [['casa', 7]]); assert.equal(s.cells[3].length, 1);
 });
+
+test('una partida de una versión más nueva no se carga ni se pisa', async () => { const c = new FakeCloud(); c.doc = { rev: 5, data: JSON.stringify({ ...town(900), v: 99 }) }; const d = device(c, town(300)); await d.sync.login(user); await d.sync.push(); assert.equal(c.doc.rev, 5); assert.equal(d.status, 'error'); assert.equal(d.state.play, 300); });

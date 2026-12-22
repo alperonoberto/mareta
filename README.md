@@ -9,10 +9,11 @@ Un city builder cozy e incremental sobre el mar, inspirado en Townscaper. Toca e
 ## Qué tiene
 
 - Rejilla orgánica de cuadriláteros distinta en cada partida, con edificios que se funden entre sí: tejados continuos, hastiales, torres, balcones y azoteas.
-- 17 construcciones que se pueden mezclar por plantas (una panadería debajo, casas encima y un jardín en la azotea).
-- 7 servicios con alcance, bienestar de los vecinos, 9 niveles de ciudad, 24 mejoras, 25 encargos y ganancias mientras no estás.
+- 32 construcciones, con cinco tipos de vivienda, que se pueden mezclar por plantas (una panadería debajo, casas encima y un jardín en la azotea).
+- Caminos, calles, carreteras y puentes que se trazan arrastrando. Los servicios y los clientes viajan por la red, y con dos paradas pasa el autobús.
+- 7 servicios con alcance, bienestar de los vecinos, 9 niveles de ciudad, 30 mejoras, 32 encargos y ganancias mientras no estás.
 - Travesías: al zarpar empiezas en otra cala con conchas que multiplican las ganancias.
-- Ciclo de día y noche, vecinos, barcas, gaviotas y botellas con regalo.
+- Ciclo de día y noche, vecinos, coches, barcas, gaviotas y botellas con regalo.
 - Música y efectos generados en directo con Web Audio, sin archivos de sonido.
 - Guardado automático en el navegador y, con Google, en la nube.
 

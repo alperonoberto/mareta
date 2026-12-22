@@ -1,5 +1,5 @@
 import { Game, newState } from './core/game.js';
-import { derive } from './core/economy.js';
+import { derive, canPlace, isRoad, roadPath } from './core/economy.js';
 import { createGrid } from './core/grid.js';
 import { demoTown } from './core/demo.js';
 import { TYPES } from './core/data.js';
@@ -31,7 +31,7 @@ async function setupCloud() {
   ui.setCloud({ configured: configured() }); if (!configured()) return;
   try {
     fb = await createFirebase();
-    sync = new CloudSync({ adapter: fb, getState: () => (playing ? game.s : mine), summary, apply: loadState, ask: (a, b) => ui.askConflict(a, b), onStatus: (status, e) => ui.setCloud({ status, error: e?.code === 'unavailable' ? 'Sin conexión. Se reintentará solo.' : null }) });
+    sync = new CloudSync({ adapter: fb, getState: () => (playing ? game.s : mine), summary, apply: loadState, ask: (a, b) => ui.askConflict(a, b), onStatus: (status, e) => ui.setCloud({ status, error: { unavailable: 'Sin conexión. Se reintentará solo.', newer: 'Tu partida es de una versión más nueva. Actualiza el juego.' }[e?.code] || null }) });
     fb.onUser((user) => { ui.setCloud({ user }); if (user) sync.login(user); else sync.logout(); });
   } catch (e) { console.warn(e); ui.setCloud({ configured: false }); }
 }
@@ -69,7 +69,7 @@ function signIn() {
 
 const ui = new UI(document.getElementById('ui'), game, {
   start, sound: (n) => audio[n]?.(), prefs: applyPrefs, save: persist,
-  tool: (t, c) => { world.setTool(t, c); $canvas.classList.toggle('build', !!t); },
+  tool: (t, c) => { world.setTool(t, c); $canvas.classList.toggle('build', !!t); world.setPainting(!!TYPES[t]?.road); },
   undo: () => game.undo(), demolish: (i) => game.demolish(i), showService: (k) => { world.showSvc = k; world.syncMarks(); }, screen: (x, y, z) => world.screen(x, y, z),
   exportCode: () => encode(game.s), importCode: (t) => { const s = decode(t); if (!s) return false; loadState(s); return true; },
   reset: () => { game.load(newState()); ui.renderAll(); persist(); sync?.push(true); },
@@ -89,7 +89,7 @@ function start() {
 // ---------- Reacciones ----------
 let citySoon = false; const soon = () => { citySoon = true; };
 game.on('load', () => { world.rebuildGrid(); world.hideHover(); world.life.bottle.visible = false; });
-game.on('built', (e) => { haptic(); soon(); world.pop(e.i, e.lvl, TYPES[e.type].kind === 'ground'); audio.build(e.lvl, e.mode === 'new'); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); ui.fly(p.x, p.y - 18, '−' + num(e.cost)); ui.renderShelf(); });
+game.on('built', (e) => { haptic(); soon(); world.pop(e.i, e.lvl, TYPES[e.type].kind === 'ground'); audio.build(e.lvl, e.mode === 'new'); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); if (!e.stroke || strokes !== e.stroke || e.i % 3 === 0) ui.fly(p.x, p.y - 18, '−' + num(e.cost)); ui.renderShelf(); });
 game.on('demolished', (e) => { soon(); world.puff(e.i, e.lvl); audio.demolish(); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); ui.fly(p.x, p.y, '+' + num(e.coins)); ui.renderShelf(); });
 game.on('undone', (e) => { soon(); world.puff(e.i, 0); audio.tap(); ui.renderShelf(); });
 game.on('upgraded', (u) => { audio.fanfare(); ui.toast(`${u.name}: ${u.desc[0].toLowerCase() + u.desc.slice(1)}`, true); ui.hit(); ui.renderAll(); });
@@ -101,10 +101,26 @@ game.on('sailed', (n) => { audio.fanfare(); world.confetti(); ui.renderAll(); ui
 
 // ---------- Puntero: tocar construye, arrastrar mueve la cámara ----------
 let down = null; const fingers = new Set();
-$canvas.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, moved: false } : null; intro.on = false; });
-addEventListener('pointerup', (e) => { fingers.delete(e.pointerId); $canvas.classList.remove('drag'); });
-addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); down = null; });
+$canvas.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); if (fingers.size > 1) endStroke(); down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, moved: false } : null; intro.on = false; });
+addEventListener('pointerup', (e) => { endStroke(); fingers.delete(e.pointerId); $canvas.classList.remove('drag'); });
+const endStroke = () => { if (stroke) { stroke = null; world.syncLines(); if (!matchMedia('(hover:hover)').matches) world.hideHover(); } };
+addEventListener('pointercancel', (e) => { endStroke(); fingers.delete(e.pointerId); down = null; });
 let hoverAt = null, mouse = null;
+
+// ---------- Trazar vías: con una vía elegida, arrastrar dibuja en vez de mover ----------
+let stroke = null, strokes = 0;
+function paint(x, y) {
+  const s = stroke, n = Math.max(1, Math.ceil(Math.hypot(x - s.x, y - s.y) / 8)), x0 = s.x, y0 = s.y; s.x = x; s.y = y;
+  for (let k = 1; k <= n && !s.broke; k++) {
+    const { cell } = world.pick(x0 + (x - x0) * k / n, y0 + (y - y0) * k / n);
+    if (cell === undefined || cell < 0 || cell === s.last) continue; s.last = cell;
+    const ok = (i) => canPlace(game.s, game.grid, game.d, i, ui.tool).ok;
+    if (!ok(cell) && !isRoad(game.s, cell)) continue; // salta casas y lo que no se puede
+    const path = s.prev >= 0 ? roadPath(game.s, game.grid, game.d, s.prev, cell, ui.tool) : [cell];
+    for (const i of path.length ? path : [cell]) if (ok(i) && !game.place(i, ui.tool, -1, s.id)) { s.broke = true; break; }
+    s.prev = cell; world.syncCity();
+  }
+}
 
 // ---------- WASD: mover la cámara mientras se mantienen pulsadas ----------
 const MOVE = { w: [0, 1], a: [-1, 0], s: [0, -1], d: [1, 0] }, held = new Set();
@@ -120,7 +136,9 @@ function moveCamera(dt) {
   let x = 0, y = 0; for (const k of held) { x += MOVE[k][0]; y += MOVE[k][1]; }
   if (world.glide(x, y, dt) && mouse) hoverAt = mouse; // la parcela bajo el ratón cambia al moverse
 }
-$canvas.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 11 : 6)) { down.moved = true; $canvas.classList.add('drag'); } if (e.pointerType !== 'touch' && !e.buttons) hoverAt = mouse = [e.clientX, e.clientY]; });
+$canvas.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 11 : 6)) { if (!down.moved && down.b === 0 && playing && TYPES[ui.tool]?.road && !e.shiftKey) { stroke = { id: ++strokes, x: down.x, y: down.y, last: -1, prev: -1 }; const p = world.pick(down.x, down.y); if (p.cell >= 0) paint(down.x, down.y); } down.moved = true; if (!stroke) $canvas.classList.add('drag'); }
+  if (stroke && down) { paint(e.clientX, e.clientY); hoverAt = [e.clientX, e.clientY]; }
+  if (e.pointerType !== 'touch' && !e.buttons) hoverAt = mouse = [e.clientX, e.clientY]; });
 $canvas.addEventListener('pointerleave', () => { hoverAt = mouse = null; world.hideHover(); });
 $canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 $canvas.addEventListener('pointerup', (e) => {

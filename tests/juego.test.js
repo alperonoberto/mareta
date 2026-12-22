@@ -87,3 +87,41 @@ test('los datos son coherentes', () => {
   assert.equal(new Set(UPGRADES.map((u) => u.id)).size, UPGRADES.length); assert.equal(RING_RADIUS.length, RING_COST.length);
   for (const t of TIERS) for (const n of t.needs) assert.ok(Object.values(TYPES).some((x) => x.svc === n && x.tier < TIERS.indexOf(t)), `${n} se pide antes de poder construirse`);
 });
+
+import { roadPath, roadNetwork, isRoad } from '../src/core/economy.js';
+const line = (g, type, n) => { // vía recta de n tramos desde el centro, por lados comunes
+  let i = g.grid.cells.find((c) => c.d < 1).i; const out = [i]; g.place(i, type);
+  while (out.length < n) { i = g.grid.cells[i].n.filter((j) => j >= 0 && !out.includes(j) && g.grid.cells[j].n.filter((k) => out.includes(k)).length === 1).sort((a, b) => g.grid.cells[b].x - g.grid.cells[a].x)[0]; g.place(i, type); out.push(i); }
+  return out;
+};
+const beside = (g, i, not = []) => g.grid.cells[i].n.find((j) => j >= 0 && !g.s.cells[j] && !not.includes(j));
+
+test('los servicios viajan por las vías más allá de su radio', () => {
+  for (const [type, reaches] of [[null, false], ['camino', false], ['carretera', true]]) {
+    const g = rich({ tier: 4 }), road = type ? line(g, type, 9) : line(rich({ tier: 4 }), 'camino', 9), a = beside(g, road[0], road), b = beside(g, road[8], road);
+    const A = g.grid.cells[a], B = g.grid.cells[b]; assert.ok(Math.hypot(A.x - B.x, A.z - B.z) > 4.5);
+    g.place(a, 'fuente'); g.place(b, 'casa'); assert.equal(!!g.d.homes[0].has.agua, reaches, String(type));
+  }
+});
+test('con dos paradas el alcance por la red se duplica', () => {
+  const g = rich({ tier: 4 }), road = line(g, 'camino', 9), a = beside(g, road[0], road); g.place(a, 'fuente'); const b = beside(g, road[8], road); g.place(b, 'casa');
+  assert.ok(!g.d.homes[0].has.agua); for (const k of [3, 6]) assert.ok(g.place(beside(g, road[k], road), 'parada')); assert.equal(g.d.maxStops, 2); assert.ok(g.d.homes[0].has.agua);
+});
+test('la carretera ayuda al comercio pero no a las viviendas de al lado', () => {
+  const g = rich({ tier: 4 }), road = line(g, 'carretera', 3), a = beside(g, road[0], road); assert.equal(g.d.net.link(a, true), 0); assert.equal(g.d.net.link(a, false), TYPES.carretera.link);
+  const q = rich({ tier: 4 }), r2 = line(q, 'calle', 3); assert.equal(q.d.net.link(beside(q, r2[0], r2), true), TYPES.calle.link);
+});
+test('reglas de vías, puentes, palafitos y paradas', () => {
+  const g = rich({ tier: 4 }), [i, , , j] = line(g, 'camino', 4), free = beside(g, i); assert.equal(g.place(i, 'casa'), false); assert.equal(g.place(i, 'puente'), false);
+  assert.ok(g.place(i, 'calle')); assert.equal(g.s.cells[i][0][0], 'calle'); g.undo(); assert.equal(g.s.cells[i][0][0], 'camino'); assert.ok(isRoad(g.s, j));
+  const sea = seaSides(g.s, g.grid, free); const n = g.grid.cells[free].n.find((k) => k >= 0 && !g.s.cells[k]); assert.ok(g.place(n, 'puente')); assert.equal(seaSides(g.s, g.grid, free), sea, 'el puente deja pasar el mar');
+  assert.ok(g.place(free, 'palafito')); const far = g.grid.cells.find((c) => c.d < 8 && !g.s.cells[c.i] && !c.n.some((k) => g.s.cells[k])).i; assert.equal(g.place(far, 'parada'), false);
+});
+test('trazar una vía no deja huecos y se deshace de una vez', () => {
+  const g = rich({ tier: 4 }), a = g.grid.cells.find((c) => c.d < 1).i, b = g.grid.cells[a].around.find((k) => !g.grid.cells[a].n.includes(k)), start = g.s.coins;
+  g.place(a, 'calle', -1, 1); for (const k of roadPath(g.s, g.grid, g.d, a, b, 'calle')) g.place(k, 'calle', -1, 1);
+  assert.ok(g.d.count.calle >= 3); assert.equal(new Set(roadNetwork(g.s, g.grid).comp.values()).size, 1); g.undo(); assert.equal(g.d.count.calle, 0); assert.ok(Math.abs(g.s.coins - start) < 1e-3);
+});
+test('las viviendas nuevas suman vecinos y la casita trae su propio verde', () => {
+  const g = rich({ tier: 3 }), [a, b] = g.grid.cells.filter((c) => c.d < 3).map((c) => c.i); g.place(a, 'casita'); assert.equal(g.d.pop, 5); assert.equal(g.d.happy, 0.5); g.place(b, 'casa'); assert.equal(g.d.pop, 9);
+});
