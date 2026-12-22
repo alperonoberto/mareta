@@ -26,9 +26,6 @@ npm run balance   # jugador automático que mide el ritmo de la partida
 npm run build     # versión para publicar, en dist/
 ```
 
-## Publicar en GitHub Pages
-
-En **Settings → Pages** del repositorio, elige **GitHub Actions** como origen. Cada cambio en `main` pasa los tests y se publica solo.
 
 ## Apps de Android y iOS
 
