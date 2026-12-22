@@ -255,7 +255,7 @@ export class World {
   render() { this.renderer.render(this.scene, this.camera); }
 
   // ---------- Miniaturas de la tienda, con la misma geometría del juego ----------
-  thumbnails(size = 168) {
+  thumbnails(size = 168, pad = 1) {
     const r = this.renderer, out = {}, s = 0.56, vs = [[-s, -s], [s, -s], [s, s], [-s, s]].map(([x, z], i) => ({ i, x, z, cells: [0], edges: [i, (i + 3) % 4] }));
     const grid = { vertices: vs, edges: [0, 1, 2, 3].map((i) => ({ i, a: i, b: (i + 1) % 4, cells: [0] })), cells: [{ i: 0, v: [0, 1, 2, 3], e: [0, 1, 2, 3], n: [-1, -1, -1, -1], around: [], x: 0, z: 0, r: s, d: 0 }] };
     const sc = new THREE.Scene(), sun = new THREE.DirectionalLight('#fff3dc', 2.6); sun.position.set(3, 5, 4); sc.add(sun, new THREE.HemisphereLight('#eef8ff', '#d8c9ae', 1.7));
@@ -265,7 +265,7 @@ export class World {
     const shot = (key, floors, seed = 11) => {
       const b = new Builder(grid, seed); b.prepare({ 0: floors }); const w = b.build(0), g = new THREE.Group(); g.add(new THREE.Mesh(toGeometry(w), mat));
       for (const a of w.anim) { const m = a.t === 'sails' ? new THREE.Mesh(this.life.geo.blades, mat) : a.t === 'wheel' ? new THREE.Mesh(this.life.geo.wheel, mat) : null; if (m) { m.position.set(a.x, a.y, a.z); m.rotation.y = -a.a + (a.t === 'sails' ? Math.PI / 2 : 0); m.rotation.z = 0.4; g.add(m); } }
-      sc.add(g); const bx = new THREE.Box3().setFromObject(g); bx.min.y = 0; const ctr = bx.getCenter(new V3()), h = bx.max.y - bx.min.y, q = Math.max(h * 0.62, 0.95); Object.assign(cam, { left: -q, right: q, top: q, bottom: -q }); cam.updateProjectionMatrix(); cam.position.set(ctr.x + 6, ctr.y + 5, ctr.z + 8); cam.lookAt(ctr.x, ctr.y, ctr.z);
+      sc.add(g); const bx = new THREE.Box3().setFromObject(g); bx.min.y = 0; const ctr = bx.getCenter(new V3()), h = bx.max.y - bx.min.y, q = Math.max(h * 0.62, 0.95) * pad; Object.assign(cam, { left: -q, right: q, top: q, bottom: -q }); cam.updateProjectionMatrix(); cam.position.set(ctr.x + 6, ctr.y + 5, ctr.z + 8); cam.lookAt(ctr.x, ctr.y, ctr.z);
       r.render(sc, cam); x.clearRect(0, 0, size, size); x.drawImage(r.domElement, 0, 0, size, size); out[key] = cv.toDataURL('image/png'); sc.remove(g);
     };
     for (const t in TYPES) shot(t, TYPES[t].kind === 'floor' && t === 'casa' ? [[t, 1]] : [[t, 0]], t === 'molino' ? 5 : 11);

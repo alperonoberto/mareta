@@ -10,15 +10,27 @@
     "build:single": "vite build --mode single",
     "preview": "vite preview",
     "test": "node --test \"tests/*.test.js\"",
-    "balance": "node scripts/balance.mjs"
+    "balance": "node scripts/balance.mjs",
+    "app:sync": "npm run build && cap sync",
+    "app:android": "npm run app:sync && cap open android",
+    "app:ios": "npm run app:sync && cap open ios"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capgo/capacitor-social-login": "^9.0.3",
     "@fontsource-variable/grandstander": "^5.3.1",
     "@fontsource-variable/nunito": "^5.3.1",
     "firebase": "^13.5.1",
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4"
   }

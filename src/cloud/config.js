@@ -9,3 +9,9 @@ export const firebaseConfig = {
   projectId: 'mareta-2916e',
   appId: '1:189755947068:web:fa798e44b507cbc233ab39',
 };
+
+/* Clientes OAuth (también públicos) para entrar con Google en las apps. El de iOS sale de GoogleService-Info.plist: CLIENT_ID. */
+export const googleClients = {
+  web: '189755947068-u0mbi6aun13v9ft3ojrcn4ee26ccr2ce.apps.googleusercontent.com',
+  ios: '',
+};
