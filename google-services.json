@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "189755947068",
+    "project_id": "mareta-2916e",
+    "storage_bucket": "mareta-2916e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:189755947068:android:54fa2b6052c45b5633ab39",
+        "android_client_info": {
+          "package_name": "io.github.alperonoberto.mareta.debug"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "189755947068-u0mbi6aun13v9ft3ojrcn4ee26ccr2ce.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBD-YhD4Xh44Ad3X2fIAx0R8etfV6-H2wo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "189755947068-u0mbi6aun13v9ft3ojrcn4ee26ccr2ce.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
