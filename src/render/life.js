@@ -85,13 +85,31 @@ export class Life {
     const x = q * q * A[0] + 2 * q * t * c.x + t * t * B[0], z = q * q * A[1] + 2 * q * t * c.z + t * t * B[1], dx = q * (c.x - A[0]) + t * (B[0] - c.x), dz = q * (c.z - A[1]) + t * (B[1] - c.z), l = Math.hypot(dx, dz) || 1;
     out.a = Math.atan2(dx, dz); out.x = x - dz / l * 0.13; out.z = z + dx / l * 0.13; out.l = 2 * l; return out;
   }
+  /* ¿Está `v` en un círculo de coches que se esperan entre sí y le toca pasar? Pasa el primero de la lista. */
+  leads(v) {
+    const ring = [v]; let o = v.ahead;
+    while (o && !ring.includes(o)) { ring.push(o); o = o.stop > 0 ? null : o.ahead; }
+    return o === v && ring.every((c) => this.cars.indexOf(v) <= this.cars.indexOf(c));
+  }
   drive(dt) {
     const net = this.game.d.net, p = this.tmp ||= {};
     for (const v of this.cars) {
       if (v.stop > 0) { v.stop -= dt; continue; }
       this.lane(v, v.t, p);
-      const near = this.cars.some((o) => o !== v && !(o.stop > 9) && (o.m.position.x - p.x) * Math.sin(p.a) + (o.m.position.z - p.z) * Math.cos(p.a) > 0.05 && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < 0.42 && Math.cos(o.a - p.a) > 0.5); // no se echa encima del de delante
-      const sp = (net.roads.get(v.at)?.drive || 0.7) * v.v * (v.bus ? 0.75 : 1) * (near ? 0 : 1); v.t += sp * dt / Math.max(0.35, p.l);
+      // Cede el paso al coche más cercano que tenga delante en su misma dirección
+      v.ahead = null; let best = 0.42;
+      for (const o of this.cars) {
+        if (o === v) continue;
+        const ox = o.m.position.x - p.x, oz = o.m.position.z - p.z, l = Math.hypot(ox, oz);
+        if (l < best && ox * Math.sin(p.a) + oz * Math.cos(p.a) > 0.05 && Math.cos((o.a ?? 0) - p.a) > 0.5) { best = l; v.ahead = o; }
+      }
+      // Si varios se esperan en círculo, pasa uno; y nadie espera más de unos segundos a otro que tampoco avanza
+      if (v.ahead && this.leads(v)) v.ahead = null;
+      v.held = v.ahead && !(v.ahead.stop > 0) ? (v.held || 0) + dt : Math.min(0, v.held || 0);
+      if (v.held > 4) v.held = -1.5;
+      if (v.held < 0) { v.held += dt; v.ahead = null; }
+      v.s = (v.s ?? 1) + ((v.ahead ? 0 : 1) - (v.s ?? 1)) * Math.min(1, dt * (v.ahead ? 14 : 4)); // frena rápido, arranca suave
+      const sp = (net.roads.get(v.at)?.drive || 0.7) * v.v * (v.bus ? 0.75 : 1) * v.s; v.t += sp * dt / Math.max(0.35, p.l);
       if (v.t >= 1) {
         const nx = this.next(v.at, v.to); if (nx < 0) { v.t = 0; continue; }
         v.from = v.at; v.at = v.to; v.to = nx; v.t = 0;
