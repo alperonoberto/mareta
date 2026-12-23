@@ -48,9 +48,10 @@ const AUTH_MSG = {
 AUTH_MSG['auth/user-mismatch'] = 'Has elegido otra cuenta. Usa la misma con la que entraste';
 const authError = (e) => {
   const code = e.code || '', text = `${code} ${e.message || ''}`;
+  // Antes que «cancelado»: Google da estos errores cuando no reconoce el paquete o la huella SHA-1 de la app
+  if (/\[16\]|reauth failed|28444|28404|OAuth is not configured|Developer console|\b10:/i.test(text)) return `Google no reconoce esta app: revisa su registro en Firebase (${/\[16\]|reauth/i.test(text) ? '16' : '28444'})`;
   if (/closed-by-user|cancell?ed|cancell?ed by user/i.test(text)) return 'No se ha terminado de entrar con Google';
-  if (/28444/.test(text)) return 'Falta registrar esta app en Firebase (28444)';
-  return `${AUTH_MSG[code] || 'No se pudo entrar con Google'} (${code || e.message})`;
+  return `${AUTH_MSG[code] || 'No se pudo entrar con Google'} (${code || String(e.message).slice(0, 90)})`;
 };
 async function deleteAccount() {
   ui.setCloud({ status: 'syncing' });
