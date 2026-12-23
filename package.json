@@ -1,6 +1,6 @@
 {
   "name": "mareta",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "City builder cozy e incremental sobre el mar, en el navegador.",
   "type": "module",
@@ -13,7 +13,8 @@
     "balance": "node scripts/balance.mjs",
     "app:sync": "npm run build && cap sync",
     "app:android": "npm run app:sync && cap open android",
-    "app:ios": "npm run app:sync && cap open ios"
+    "app:ios": "npm run app:sync && cap open ios",
+    "build:web": "npm run build && node scripts/paquete-app.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
@@ -24,6 +25,7 @@
     "@capacitor/preferences": "^8.0.2",
     "@capacitor/splash-screen": "^8.0.3",
     "@capgo/capacitor-social-login": "^8.7.13",
+    "@capgo/capacitor-updater": "^8.54.10",
     "@fontsource-variable/grandstander": "^5.3.1",
     "@fontsource-variable/nunito": "^5.3.1",
     "firebase": "^13.5.1",
@@ -33,5 +35,8 @@
     "@capacitor/cli": "^8.7.1",
     "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4"
+  },
+  "mareta": {
+    "nativo": 3
   }
 }

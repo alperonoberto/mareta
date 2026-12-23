@@ -10,6 +10,7 @@ import { num } from './ui/format.js';
 import { CloudSync, store, loadLocal, saveLocal, isFresh, encode, decode } from './cloud/sync.js';
 import { configured, createFirebase } from './cloud/firebase.js';
 import { isNative, ready, haptic, onNative } from './native.js';
+import { BUILD, watch, resumed, updateNow } from './update.js';
 
 const $canvas = document.getElementById('mar');
 const saved = loadLocal(), fresh = isFresh(saved);
@@ -73,7 +74,7 @@ const ui = new UI(document.getElementById('ui'), game, {
   undo: () => game.undo(), demolish: (i) => game.demolish(i), showService: (k) => { world.showSvc = k; world.syncMarks(); }, screen: (x, y, z) => world.screen(x, y, z),
   exportCode: () => encode(game.s), importCode: (t) => { const s = decode(t); if (!s) return false; loadState(s); return true; },
   reset: () => { game.load(newState()); ui.renderAll(); persist(); sync?.push(true); },
-  signIn, deleteAccount,
+  signIn, deleteAccount, updateNow: () => { persist(); updateNow(); },
   signOut: async () => { persist(); await sync?.push(true); await fb?.signOut(); }, syncNow: () => sync?.push(true),
 }, prefs);
 Object.assign(ui.thumbs, world.thumbnails());
@@ -179,11 +180,15 @@ if (import.meta.env.DEV) window.mareta = { game, world, ui, audio, step, get syn
 requestAnimationFrame(frame);
 
 if (isNative) {
+  let left = 0;
   onNative({
     back: () => ui.back(),
-    pause: () => { persist(); sync?.push(); audio.ctx?.suspend(); },
-    resume: () => audio.ctx?.resume(),
+    pause: () => { persist(); sync?.push(); audio.ctx?.suspend(); left = Date.now(); },
+    resume: () => { audio.ctx?.resume(); resumed(left ? Date.now() - left : 0); },
     night: () => world.night > 0.6,
   });
-  requestAnimationFrame(() => requestAnimationFrame(ready)); // quita la pantalla de carga cuando ya se ve el mar
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    ready(); watch((s) => ui.setUpdate(s));
+    const before = store.get('mareta.build'); if (before && before < BUILD) ui.toast('Mareta se ha actualizado', true); store.set('mareta.build', BUILD);
+  })); // quita la pantalla de carga cuando ya se ve el mar
 }

@@ -15,7 +15,11 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - run: npm ci && npm test && npm run app:sync
+      - run: npm ci && npm test
+      - name: App «antigua» para probar la actualización
+        env: { MARETA_BUILD: '1' }
+        run: npm run app:sync && cd android && (./gradlew assembleDebug --no-daemon || ./gradlew assembleDebug --no-daemon) && cp app/build/outputs/apk/debug/app-debug.apk ../mareta-vieja.apk
+      - run: npm run app:sync
       - run: ./gradlew assembleDebug --no-daemon || ./gradlew assembleDebug --no-daemon
         working-directory: android
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk mareta-pruebas.apk
@@ -33,7 +37,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash scripts/prueba-android.sh
+          script: bash scripts/prueba-actualizar.sh && bash scripts/prueba-android.sh
       - if: always()
         run: command -v sips || command -v ffmpeg || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
       - uses: actions/upload-artifact@v4

@@ -39,6 +39,7 @@ npm run app:ios       # lo mismo con Xcode (hace falta un Mac)
 
 - Cada cambio en la rama `app-movil` compila las dos apps, las abre en un emulador y un simulador, y deja en **Actions** el APK de pruebas y las capturas.
 - La app de pruebas se instala aparte (`…mareta.debug`) y se firma con una clave pública, solo para probar.
+- **Se actualiza sola.** Cada publicación de la web incluye un paquete (`app/version.json`) que las apps descargan al abrirse y estrenan la siguiente vez. Si una versión no arranca, la app vuelve a la anterior. Solo hay que instalar un APK nuevo cuando cambia la parte nativa: sube entonces `mareta.nativo` en `package.json`, y `versionCode` y `CURRENT_PROJECT_VERSION` al mismo número.
 - Para firmar la versión de publicar en Android, define `MARETA_KEYSTORE`, `MARETA_KEYSTORE_PASSWORD`, `MARETA_KEY_ALIAS` y `MARETA_KEY_PASSWORD`. Esa clave nunca debe subirse al repositorio.
 - Para cambiar el icono, edita los PNG de `assets/` y ejecuta `npx @capacitor/assets generate --android --ios`.
 
@@ -50,6 +51,7 @@ npm run app:ios       # lo mismo con Xcode (hace falta un Mac)
 | `src/render` | Generador de edificios, agua, cielo, partículas y vida |
 | `src/audio` | Compositor y efectos |
 | `src/ui` | Interfaz |
+| `src/update.js` | Actualización automática de las apps |
 | `src/native.js` | Puente con las apps: vibración, botón atrás, guardado nativo |
 | `src/cloud` | Guardado local, Firebase y sincronización |
 

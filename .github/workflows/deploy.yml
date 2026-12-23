@@ -24,7 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - run: npm run build:web # la web y el paquete con el que se actualizan las apps
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

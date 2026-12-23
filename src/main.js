@@ -2,6 +2,7 @@ import '@fontsource-variable/grandstander/wght.css';
 import '@fontsource-variable/nunito/wght.css';
 import './ui/style.css';
 import { prepare, ready } from './native.js';
+import { applyPending } from './update.js';
 
 /* Entrada: comprueba que hay WebGL 2 antes de cargar el juego y, si no, lo explica en vez de dejar la página vacía. */
 function hasWebGL() {
@@ -19,7 +20,7 @@ const noWebGL = () => notice('Mareta necesita gráficos 3D', `<p>Este navegador 
   <ul class="tips"><li>Actualiza el navegador.</li><li>Activa la aceleración por hardware en sus ajustes y reinícialo.</li><li>Abre Mareta en otro navegador o dispositivo.</li></ul>`);
 
 if (!hasWebGL()) { console.warn('Sin WebGL 2 en la comprobación inicial'); noWebGL(); }
-else prepare().catch(console.warn).then(() => import('./app.js')).catch((e) => {
+else prepare().then(applyPending).catch((e) => { console.warn(e); return false; }).then((reloading) => reloading || import('./app.js')).catch((e) => {
   console.error('Arranque:', String(e?.stack || e));
   if (/webgl/i.test(e?.message)) noWebGL(); else notice('Mareta no ha podido cargarse', '<p>Comprueba tu conexión y vuelve a intentarlo.</p>');
 });

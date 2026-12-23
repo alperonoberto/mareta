@@ -2,6 +2,8 @@ import { icon } from './icons.js';
 import { num, rate, pct, time } from './format.js';
 import { TYPES, TYPE_KEYS, TABS, TIERS, TIER_HAPPINESS, UPGRADES, SERVICES, SERVICE_KEYS, HOUSE_COLORS, COLOR_NAMES, PRESTIGE_TIER, SHELL_BONUS } from '../core/data.js';
 import { ringCost, shellsFor } from '../core/economy.js';
+import { VERSION } from '../update.js';
+import { isNative } from '../native.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -46,8 +48,8 @@ export class UI {
   title(hasSave) {
     const s = this.game.s;
     this.titleEl = el(`<div class="title"><div class="sign tile"><h1>Mareta</h1><p>Un pueblo pequeño sobre el mar</p></div>
-      <div class="start"><button class="btn sun" data-a="start">${hasSave ? `Volver a ${esc(s.name)}` : 'Empezar'}</button><button class="btn" data-a="google" id="tg" hidden></button><small id="ts"></small></div></div>`);
-    this.root.append(this.titleEl); this.renderAccount();
+      <div class="start"><button class="btn sun" data-a="start">${hasSave ? `Volver a ${esc(s.name)}` : 'Empezar'}</button><button class="btn" data-a="google" id="tg" hidden></button><button class="btn soft" data-a="update" id="tu" hidden>Instalar la nueva versión</button><small id="ts"></small></div></div>`);
+    this.root.append(this.titleEl); this.renderAccount(); this.renderUpdate();
   }
   leaveTitle() { if (!this.titleEl) return; this.titleEl.classList.add('out'); const t = this.titleEl; this.titleEl = null; setTimeout(() => t.remove(), 750); this.hud.classList.remove('off'); this.renderAll(); }
 
@@ -159,10 +161,19 @@ export class UI {
       <div class="row"><span>Luz</span><span class="seg">${[['auto', 'Ciclo'], ['dia', 'Día'], ['tarde', 'Tarde'], ['noche', 'Noche']].map(([k, n]) => `<button data-cycle="${k}" aria-pressed="${P.cycle === k}">${n}</button>`).join('')}</span></div>
       <div class="sec" id="acc"></div>
       <div class="sec"><h3>Esta partida</h3><p class="muted n">${time(s.play)} jugados, ${num(s.earned)} monedas ganadas${s.voyages ? `, ${s.voyages} ${s.voyages === 1 ? 'travesía' : 'travesías'}` : ''}.</p><div class="btns"><button class="btn soft" data-a="code">Copia con código</button><button class="btn red" data-a="reset">Empezar de cero</button></div></div>
+      ${isNative ? '<div class="sec" id="ver"></div>' : ''}
       <div class="sec"><h3>Cómo se maneja</h3><p class="muted">Arrastra o usa WASD para moverte, rueda o pellizco para acercarte, botón derecho o dos dedos para girar. Con una vía elegida, arrastrar la dibuja: muévete con WASD, el botón central o dos dedos. Teclas: 1 a 9 eligen edificio, X demuele, Z deshace, M silencia y Esc suelta.</p></div>`;
     }
-    if (body.innerHTML !== html) { const y = body.scrollTop; body.innerHTML = html; body.scrollTop = y; } if (this.sheet === 'ajustes') this.renderAccount();
+    if (body.innerHTML !== html) { const y = body.scrollTop; body.innerHTML = html; body.scrollTop = y; } if (this.sheet === 'ajustes') { this.renderAccount(); this.renderUpdate(); }
   }
+  /* Actualizaciones de la app: aviso en la portada y detalle en Ajustes */
+  setUpdate(s) { this.update = s; if (s === 'lista' && !this.titleEl) this.toast('Hay una versión nueva: se instalará al volver a abrir el juego', true); this.renderUpdate(); }
+  renderUpdate() {
+    const t = this.root.querySelector('#tu'), v = this.root.querySelector('#ver'); if (t) t.hidden = this.update !== 'lista'; if (!v) return;
+    const TXT = { buscando: 'Buscando versiones nuevas…', 'al-dia': 'Tienes la última versión.', descargando: 'Descargando la versión nueva…', lista: 'La versión nueva ya está descargada. Se instala al volver a abrir el juego.', reinstalar: 'Hay una versión nueva que hay que instalar a mano. Descárgala del mismo sitio que esta.', 'sin-conexion': 'No se ha podido buscar versiones nuevas. Se reintentará solo.' };
+    v.innerHTML = `<h3>Versión</h3><p class="muted">Mareta ${VERSION}. ${TXT[this.update] || 'Se actualiza sola.'}</p>${this.update === 'lista' ? '<div class="btns"><button class="btn sun" data-a="update">Instalar ahora</button></div>' : ''}`;
+  }
+  on_update() { this.act.updateNow(); }
   setCloud(c) { Object.assign(this.cloud, c); this.renderAccount(); }
   renderAccount() {
     const { status, user, configured, error, authMsg } = this.cloud, g = this.root.querySelector('#tg'), t = this.root.querySelector('#ts');

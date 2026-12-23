@@ -18,7 +18,7 @@ export function haptic(kind = 'light') {
 export async function prepare() {
   if (!isNative) return;
   const { Preferences } = await import('@capacitor/preferences');
-  for (const key of ['mareta.save', 'mareta.sync', 'mareta.prefs']) {
+  for (const key of ['mareta.save', 'mareta.sync', 'mareta.prefs', 'mareta.build']) {
     const { value } = await Preferences.get({ key });
     try { if (value && !localStorage.getItem(key)) localStorage.setItem(key, value); } catch { /* se juega en memoria */ }
   }

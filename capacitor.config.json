@@ -6,6 +6,7 @@
   "ios": { "contentInset": "never", "scrollEnabled": false },
   "plugins": {
     "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#8fd6d2", "showSpinner": false },
+    "CapacitorUpdater": { "autoUpdate": false, "appReadyTimeout": 30000, "statsUrl": "", "updateUrl": "", "channelUrl": "", "httpsOnly": true, "stripShakeMenu": true },
     "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "LIGHT" },
     "SocialLogin": { "providers": { "google": true, "facebook": false, "apple": false, "twitter": false }, "logLevel": 1 }
   }
