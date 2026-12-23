@@ -38,3 +38,9 @@ test('los datos corruptos o manipulados se descartan', () => {
 });
 
 test('una partida de una versión más nueva no se carga ni se pisa', async () => { const c = new FakeCloud(); c.doc = { rev: 5, data: JSON.stringify({ ...town(900), v: 99 }) }; const d = device(c, town(300)); await d.sync.login(user); await d.sync.push(); assert.equal(c.doc.rev, 5); assert.equal(d.status, 'error'); assert.equal(d.state.play, 300); });
+
+test('al volver, trae lo jugado en otro dispositivo sin preguntar; si no hay nada nuevo, sigue igual', async () => {
+  const c = new FakeCloud(), d = device(c, town(100)); await d.sync.login(user); await d.sync.refresh(); assert.equal(d.state.name, 'A'); assert.equal(c.doc.rev, 1);
+  c.doc = { rev: 2, data: JSON.stringify(town(700, 'Móvil')) }; await d.sync.refresh(); assert.equal(d.state.name, 'Móvil'); assert.equal(d.asked, 0);
+  d.state = town(760, 'Móvil'); await d.sync.push(); assert.equal(c.doc.rev, 3);
+});

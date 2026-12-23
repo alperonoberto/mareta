@@ -70,7 +70,7 @@ export class UI {
     else if (d.a) this[`on_${d.a}`]?.(b);
   }
   on_start() { this.act.start(); }
-  on_google() { this.act.signIn(); } on_signout() { this.act.signOut(); } on_sync() { this.act.syncNow(); }
+  on_google() { this.act.signIn(); } on_signout() { this.act.signOut(); }
   on_delaccount() { this.modal('<h2>¿Borrar tu cuenta?</h2><p>Se borran tu cuenta de Mareta y la partida guardada en la nube. El pueblo de este dispositivo se queda como está. Google te pedirá confirmar que eres tú.</p><div class="btns"><button class="btn red" data-a="dodelaccount">Borrar mi cuenta</button><button class="btn" data-a="ok">Conservarla</button></div>'); }
   on_dodelaccount() { this.closeModal(); this.act.deleteAccount(); }
   /* Botón atrás de Android: cierra lo que haya abierto; devuelve false si no queda nada */
@@ -181,7 +181,7 @@ export class UI {
     const a = this.root.querySelector('#acc'); if (!a) return;
     if (!configured) a.innerHTML = `<h3>Guardado</h3><p class="muted">La partida se guarda sola en este dispositivo.</p>`;
     else if (!user) a.innerHTML = `<h3>Guardado</h3><p class="muted">${esc(authMsg || 'Entra con Google para seguir tu pueblo desde cualquier dispositivo.')}</p><div class="btns"><button class="btn soft" data-a="google">${icon('google')}Entrar con Google</button></div>`;
-    else a.innerHTML = `<h3>Guardado en tu cuenta</h3><div class="who"><span class="av">${esc((user.name || user.email || '?')[0].toUpperCase())}</span><span><b>${esc(user.name || user.email)}</b><br><span class="muted">${{ syncing: 'Guardando…', ok: 'Todo guardado', error: error || 'No se pudo guardar. Se reintentará solo.' }[status] || ''}</span></span></div><div class="btns"><button class="btn soft" data-a="sync">${icon('nube')}Guardar ahora</button><button class="btn soft" data-a="signout">Cerrar sesión</button><button class="btn red" data-a="delaccount">Borrar cuenta</button></div>`;
+    else a.innerHTML = `<h3>Guardado en tu cuenta</h3><div class="who"><span class="av">${esc((user.name || user.email || '?')[0].toUpperCase())}</span><span><b>${esc(user.name || user.email)}</b><br><span class="muted">${{ syncing: 'Guardando…', ok: `Guardado${this.cloud.savedAt ? ' a las ' + new Date(this.cloud.savedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : ''}. Se guarda solo cada minuto y al salir.`, error: error || 'No se pudo guardar. Se reintentará solo.' }[status] || ''}</span></span></div><div class="btns"><button class="btn soft" data-a="signout">Cerrar sesión</button><button class="btn red" data-a="delaccount">Borrar cuenta</button></div>`;
   }
 
   // ---------- Ficha, avisos y ventanas ----------

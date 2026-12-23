@@ -1,6 +1,6 @@
 {
   "name": "mareta",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "City builder cozy e incremental sobre el mar, en el navegador.",
   "type": "module",

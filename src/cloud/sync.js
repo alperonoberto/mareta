@@ -51,6 +51,8 @@ export class CloudSync {
   login(user) { this.user = user; return this.retry(); }
   /* Compara con la nube; si falla (sin conexión), el siguiente guardado lo vuelve a intentar antes de escribir nada. */
   retry() { this.ready = false; this.base = undefined; this.onStatus('syncing'); return (this.pending ||= this.reconcile().catch((e) => this.fail(e)).finally(() => { this.pending = null; })); }
+  /* Al volver al juego: si se ha jugado en otro dispositivo, trae ese pueblo antes de seguir guardando este. */
+  async refresh() { if (!this.user || this.pending) return this.pending; await this.busy; return this.retry(); }
   forget() { store.del(META); this.logout(); }
   logout() { this.user = null; this.ready = false; this.onStatus('out'); }
 

@@ -32,7 +32,7 @@ async function setupCloud() {
   ui.setCloud({ configured: configured() }); if (!configured()) return;
   try {
     fb = await createFirebase();
-    sync = new CloudSync({ adapter: fb, getState: () => (playing ? game.s : mine), summary, apply: loadState, ask: (a, b) => ui.askConflict(a, b), onStatus: (status, e) => ui.setCloud({ status, error: { unavailable: 'Sin conexión. Se reintentará solo.', newer: 'Tu partida es de una versión más nueva. Actualiza el juego.' }[e?.code] || null }) });
+    sync = new CloudSync({ adapter: fb, getState: () => (playing ? game.s : mine), summary, apply: loadState, ask: (a, b) => ui.askConflict(a, b), onStatus: (status, e) => ui.setCloud({ status, ...(status === 'ok' && { savedAt: Date.now() }), error: { unavailable: 'Sin conexión. Se reintentará solo.', newer: 'Tu partida es de una versión más nueva. Actualiza el juego.' }[e?.code] || null }) });
     fb.onUser((user) => { ui.setCloud({ user }); if (user) sync.login(user); else sync.logout(); });
   } catch (e) { console.warn(e); ui.setCloud({ configured: false }); }
 }
@@ -75,7 +75,7 @@ const ui = new UI(document.getElementById('ui'), game, {
   exportCode: () => encode(game.s), importCode: (t) => { const s = decode(t); if (!s) return false; loadState(s); return true; },
   reset: () => { game.load(newState()); ui.renderAll(); persist(); sync?.push(true); },
   signIn, deleteAccount, updateNow: () => { persist(); updateNow(); },
-  signOut: async () => { persist(); await sync?.push(true); await fb?.signOut(); }, syncNow: () => sync?.push(true),
+  signOut: async () => { persist(); await sync?.push(true); await fb?.signOut(); }, 
 }, prefs);
 Object.assign(ui.thumbs, world.thumbnails());
 
@@ -89,6 +89,14 @@ function start() {
 
 // ---------- Reacciones ----------
 let citySoon = false; const soon = () => { citySoon = true; };
+// ---------- Guardado automático en la cuenta ----------
+const CLOUD_EVERY = 60, CLOUD_SOON = 10; // segundos: siempre cada minuto, y a los pocos segundos de un cambio en la ciudad
+let cloudIn = CLOUD_EVERY, hiddenAt = 0;
+const saveSoon = () => { cloudIn = Math.min(cloudIn, CLOUD_SOON); };
+for (const ev of ['built', 'demolished', 'undone', 'upgraded', 'expanded', 'tier', 'quest']) game.on(ev, saveSoon);
+const leaving = () => { hiddenAt = Date.now(); persist(); if (playing) { cloudIn = CLOUD_EVERY; sync?.push(true); } };
+const returning = () => { if (hiddenAt && Date.now() - hiddenAt > 30e3) sync?.refresh(); hiddenAt = 0; };
+addEventListener('online', () => sync?.push());
 game.on('load', () => { world.rebuildGrid(); world.hideHover(); world.life.bottle.visible = false; });
 game.on('built', (e) => { haptic(); soon(); world.pop(e.i, e.lvl, TYPES[e.type].kind === 'ground'); audio.build(e.lvl, e.mode === 'new'); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); if (!e.stroke || strokes !== e.stroke || e.i % 3 === 0) ui.fly(p.x, p.y - 18, '−' + num(e.cost)); ui.renderShelf(); });
 game.on('demolished', (e) => { soon(); world.puff(e.i, e.lvl); audio.demolish(); const c = game.grid.cells[e.i], p = world.screen(c.x, 1 + e.lvl * 0.8, c.z); ui.fly(p.x, p.y, '+' + num(e.coins)); ui.renderShelf(); });
@@ -151,7 +159,7 @@ $canvas.addEventListener('pointerup', (e) => {
 });
 
 // ---------- Bucle ----------
-const intro = { on: false, t: 0 }; let last = performance.now(), uiT = 0, saveT = 0, cloudT = 0, bottleIn = 40;
+const intro = { on: false, t: 0 }; let last = performance.now(), uiT = 0, saveT = 0, bottleIn = 40;
 function frame(now) {
   requestAnimationFrame(frame); if (world.locked) return;
   const real = (now - last) / 1000; last = now; step(Math.min(real, 0.1), real); world.render();
@@ -161,7 +169,7 @@ function step(dt, real = dt) {
     if (real > 5) { const g = game.collectOffline(); if (g.secs > 300 && g.coins > 1) ui.offline(g); } else game.tick(real);
     if (!world.life.bottle.visible && (bottleIn -= dt) < 0) { world.spawnBottle(); bottleIn = 30; }
     if ((uiT += dt) > 0.12) { uiT = 0; ui.frame(); audio.layers = Math.min(4, 1 + game.s.tier); audio.night = world.night || 0; }
-    if ((saveT += dt) > 8) { saveT = 0; persist(); } if ((cloudT += dt) > 120) { cloudT = 0; sync?.push(); }
+    if ((saveT += dt) > 8) { saveT = 0; persist(); } if ((cloudIn -= Math.min(real, 5)) < 0) { cloudIn = CLOUD_EVERY; sync?.push(); }
   }
   if (citySoon) { citySoon = false; world.syncCity(); world.syncLines(); world.refreshHover(); if (ui.spotEl && !game.s.cells[ui.spotCell]) ui.closeSpot(); }
   if (playing) moveCamera(dt);
@@ -170,7 +178,7 @@ function step(dt, real = dt) {
   else if (intro.on && (intro.t += dt) < 2.4) { const p = world.camera.position, T = world.controls.target, want = isFresh(game.s) || game.s.ring < 1 ? 19 : 26, d = p.distanceTo(T), k = 1 + (want / d - 1) * Math.min(1, dt * 1.8); p.sub(T).multiplyScalar(k).add(T); }
   world.update(dt);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); sync?.push(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) leaving(); else returning(); });
 addEventListener('pagehide', persist); addEventListener('resize', () => world.resize());
 world.controls.listenToKeyEvents($canvas);
 
@@ -183,7 +191,7 @@ if (isNative) {
   let left = 0;
   onNative({
     back: () => ui.back(),
-    pause: () => { persist(); sync?.push(); audio.ctx?.suspend(); left = Date.now(); },
+    pause: () => { audio.ctx?.suspend(); left = Date.now(); },
     resume: () => { audio.ctx?.resume(); resumed(left ? Date.now() - left : 0); },
     night: () => world.night > 0.6,
   });

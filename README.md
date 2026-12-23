@@ -15,7 +15,7 @@ Un city builder cozy e incremental sobre el mar, inspirado en Townscaper. Toca e
 - Travesías: al zarpar empiezas en otra cala con conchas que multiplican las ganancias.
 - Ciclo de día y noche, vecinos, coches, barcas, gaviotas y botellas con regalo.
 - Música y efectos generados en directo con Web Audio, sin archivos de sonido.
-- Guardado automático en el navegador y, con Google, en la nube.
+- Guardado automático en el navegador y, con Google, en la nube cada minuto y al salir.
 
 ## Ponerlo en marcha
 
