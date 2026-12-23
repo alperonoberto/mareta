@@ -18,7 +18,7 @@ export function decide(info, { build, native, bad = 0 }) {
 /* De lo ya descargado, la versión más nueva que se puede estrenar */
 export const newest = (bundles, build, bad = 0) => bundles.filter((b) => +b.version > build && +b.version !== bad && ['success', 'pending'].includes(b.status)).sort((a, b) => b.version - a.version)[0] || null;
 
-let updater = null, prefs = null, bad = 0, ready = null, busy = false, lastCheck = 0, report = () => {};
+let updater = null, prefs = null, bad = 0, ready = null, busy = false, lastCheck = 0, fails = 0, report = () => {};
 const say = (state) => { document.documentElement.dataset.update = state; report(state); };
 
 /* Al abrir la app, antes de cargar el juego: si hay una versión descargada, se estrena. Devuelve true si se va a recargar. */
@@ -61,7 +61,11 @@ export async function check() {
       if (!ready) { say('descargando'); ready = await updater.download({ url: HOME + info.file, version, checksum: info.checksum }); }
       say('lista');
     }
-  } catch (e) { console.warn('Actualización:', e?.message || e); say('sin-conexion'); } finally { busy = false; }
+    fails = 0;
+  } catch (e) { // sin red al abrir es normal: se reintenta a los 20 s, 40 s, 80 s…
+    console.warn('Actualización:', e?.message || e); document.documentElement.dataset.updateError = String(e?.message || e); say('sin-conexion');
+    setTimeout(check, Math.min(20e3 * 2 ** fails++, 1800e3));
+  } finally { busy = false; }
 }
 /* Al volver a la app: tras un buen rato fuera, estrena lo descargado; si no, mira si hay algo nuevo. */
 export async function resumed(awayMs) {
