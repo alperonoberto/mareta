@@ -6,6 +6,7 @@ import { TYPES } from './core/data.js';
 import { World } from './render/world.js';
 import { AudioEngine } from './audio/audio.js';
 import { UI } from './ui/ui.js';
+import { Tutorial } from './ui/tutorial.js';
 import { num } from './ui/format.js';
 import { CloudSync, store, loadLocal, saveLocal, isFresh, encode, decode } from './cloud/sync.js';
 import { configured, createFirebase } from './cloud/firebase.js';
@@ -75,7 +76,7 @@ const ui = new UI(document.getElementById('ui'), game, {
   undo: () => game.undo(), demolish: (i) => game.demolish(i), showService: (k) => { world.showSvc = k; world.syncMarks(); }, screen: (x, y, z) => world.screen(x, y, z),
   exportCode: () => encode(game.s), importCode: (t) => { const s = decode(t); if (!s) return false; loadState(s); return true; },
   reset: () => { game.load(newState()); ui.renderAll(); persist(); sync?.push(true); },
-  signIn, deleteAccount, updateNow: () => { persist(); updateNow(); },
+  tutorial: () => tutorial.start(), signIn, deleteAccount, updateNow: () => { persist(); updateNow(); },
   signOut: async () => { persist(); await sync?.push(true); await fb?.signOut(); }, 
 }, prefs);
 Object.assign(ui.thumbs, world.thumbnails());
@@ -85,8 +86,11 @@ function start() {
   audio.start(); applyPrefs(); playing = true;
   if (game.s !== mine) game.load(mine);
   world.titleView = false; world.resize(); ui.leaveTitle(); welcome(); intro.on = true; intro.t = 0; $canvas.focus({ preventScroll: true });
-  if (isFresh(game.s)) { ui.pickTool('casa'); ui.toast('Toca el agua para construir tu primera casa', true); }
+  if (isFresh(game.s) && !prefs.tutorial) tutorial.start();
+  else if (isFresh(game.s)) { ui.pickTool('casa'); ui.toast('Toca el agua para construir tu primera casa', true); }
 }
+
+const tutorial = new Tutorial({ ui, game, world, sound: (n) => audio[n]?.(), onEnd: () => { prefs.tutorial = true; applyPrefs(); if (isFresh(game.s)) ui.pickTool('casa'); } });
 
 // ---------- Reacciones ----------
 let citySoon = false; const soon = () => { citySoon = true; };
@@ -111,7 +115,7 @@ game.on('sailed', (n) => { audio.fanfare(); world.confetti(); ui.renderAll(); ui
 
 // ---------- Puntero: tocar construye, arrastrar mueve la cámara ----------
 let down = null; const fingers = new Set();
-$canvas.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); if (fingers.size > 1) endStroke(); down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, moved: false } : null; intro.on = false; });
+$canvas.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); world.fly = null; if (fingers.size > 1) endStroke(); down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, moved: false } : null; intro.on = false; });
 addEventListener('pointerup', (e) => { endStroke(); fingers.delete(e.pointerId); $canvas.classList.remove('drag'); });
 const endStroke = () => { if (stroke) { stroke = null; world.syncLines(); if (!matchMedia('(hover:hover)').matches) world.hideHover(); } };
 addEventListener('pointercancel', (e) => { endStroke(); fingers.delete(e.pointerId); down = null; });
@@ -156,11 +160,11 @@ $canvas.addEventListener('pointerup', (e) => {
   const r = world.pick(e.clientX, e.clientY); if (r.bottle) { game.collectBottle(); return; } if (r.cell < 0) { ui.closeSpot(); return; }
   if (d.b === 2 || ui.tool === 'demoler') { if (game.s.cells[r.cell]) game.demolish(r.cell); }
   else if (ui.tool) game.place(r.cell, ui.tool, ui.color);
-  else if (game.s.cells[r.cell]) { audio.tap(); ui.showSpot(r.cell); } else ui.closeSpot();
+  else if (game.s.cells[r.cell]) { audio.tap(); ui.showSpot(r.cell); tutorial.event('spot'); } else ui.closeSpot();
 });
 
 // ---------- Bucle ----------
-const intro = { on: false, t: 0 }; let last = performance.now(), uiT = 0, saveT = 0, bottleIn = 40;
+const intro = { on: false, t: 0 }; let last = performance.now(), uiT = 0, tutoT = 0, saveT = 0, bottleIn = 40;
 function frame(now) {
   requestAnimationFrame(frame); if (world.locked) return;
   const real = (now - last) / 1000; last = now; step(Math.min(real, 0.1), real); world.render();
@@ -169,7 +173,7 @@ function step(dt, real = dt) {
   if (playing) {
     if (real > 5) { const g = game.collectOffline(); if (g.secs > 300 && g.coins > 1) ui.offline(g); } else game.tick(real);
     if (!world.life.bottle.visible && (bottleIn -= dt) < 0) { world.spawnBottle(); bottleIn = 30; }
-    if ((uiT += dt) > 0.12) { uiT = 0; ui.frame(); audio.layers = Math.min(4, 1 + game.s.tier); audio.night = world.night || 0; }
+    tutoT += dt; if ((uiT += dt) > 0.12) { uiT = 0; ui.frame(); tutorial.tick(tutoT); tutoT = 0; audio.layers = Math.min(4, 1 + game.s.tier); audio.night = world.night || 0; }
     if ((saveT += dt) > 8) { saveT = 0; persist(); } if ((cloudIn -= Math.min(real, 5)) < 0) { cloudIn = CLOUD_EVERY; sync?.push(); }
   }
   if (citySoon) { citySoon = false; world.syncCity(); world.syncLines(); world.refreshHover(); if (ui.spotEl && !game.s.cells[ui.spotCell]) ui.closeSpot(); }
@@ -185,7 +189,7 @@ world.controls.listenToKeyEvents($canvas);
 
 ui.title(!fresh); applyPrefs(); setupCloud();
 world.titleView = true; world.camera.position.multiplyScalar(fresh ? 1.12 : 0.85 + game.s.ring * 0.13); world.resize();
-if (import.meta.env.DEV) window.mareta = { game, world, ui, audio, step, get sync() { return sync; } };
+if (import.meta.env.DEV) window.mareta = { tutorial, game, world, ui, audio, step, get sync() { return sync; } };
 requestAnimationFrame(frame);
 
 if (isNative) {

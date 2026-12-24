@@ -90,6 +90,7 @@ export class UI {
   on_code() { this.modal(`<h2>Copia de la partida</h2><p>Guarda este código donde quieras. Pégalo aquí en otro navegador para seguir jugando.</p><textarea id="cd" aria-label="Código de la partida" spellcheck="false">${this.act.exportCode()}</textarea><div class="btns"><button class="btn" data-a="copycode">Copiar código</button><button class="btn soft" data-a="loadcode">Cargar el código pegado</button><button class="btn soft" data-a="ok">Cerrar</button></div>`); this.$('cd').select(); }
   async on_copycode(b) { const t = this.$('cd'); try { await navigator.clipboard.writeText(t.value); b.textContent = 'Código copiado'; } catch { t.select(); this.toast('No se pudo copiar: selecciónalo y cópialo a mano'); } }
   on_loadcode() { if (this.act.importCode(this.$('cd').value)) { this.closeModal(); this.toast('Partida cargada', true); } else this.toast('Ese código no es de una partida de Mareta'); }
+  on_tutorial() { this.openSheet(null); this.act.tutorial(); }
   on_reset() { this.modal('<h2>¿Empezar de cero?</h2><p>Perderás este pueblo y todas sus conchas. No se puede deshacer.</p><div class="btns"><button class="btn red" data-a="doreset">Borrar y empezar</button><button class="btn" data-a="ok">Conservar mi pueblo</button></div>'); }
   on_doreset() { this.closeModal(); this.openSheet(null); this.act.reset(); }
   on_sail() { const n = shellsFor(this.game.s); this.modal(`<h2>Zarpar a otra cala</h2><p>Dejas este pueblo y empiezas en una cala nueva, con otra forma. Te llevas <b>${num(n)} ${n === 1 ? 'concha' : 'conchas'}</b>: cada una hace que ganes un ${pct(SHELL_BONUS)} más para siempre.</p><div class="btns"><button class="btn sun" data-a="dosail">Zarpar</button><button class="btn soft" data-a="ok">Quedarme</button></div>`); }
@@ -162,7 +163,7 @@ export class UI {
       <div class="sec" id="acc"></div>
       <div class="sec"><h3>Esta partida</h3><p class="muted n">${time(s.play)} jugados, ${num(s.earned)} monedas ganadas${s.voyages ? `, ${s.voyages} ${s.voyages === 1 ? 'travesía' : 'travesías'}` : ''}.</p><div class="btns"><button class="btn soft" data-a="code">Copia con código</button><button class="btn red" data-a="reset">Empezar de cero</button></div></div>
       ${isNative ? '<div class="sec" id="ver"></div>' : ''}
-      <div class="sec"><h3>Cómo se maneja</h3><p class="muted">Arrastra o usa WASD para moverte, rueda o pellizco para acercarte, botón derecho o dos dedos para girar. Con una vía elegida, arrastrar la dibuja: muévete con WASD, el botón central o dos dedos. Teclas: 1 a 9 eligen edificio, X demuele, Z deshace, M silencia y Esc suelta.</p></div>`;
+      <div class="sec"><h3>Cómo se maneja</h3><div class="btns" style="margin:0 0 11px"><button class="btn soft" data-a="tutorial">Repetir el tutorial</button></div><p class="muted">Arrastra o usa WASD para moverte, rueda o pellizco para acercarte, botón derecho o dos dedos para girar. Con una vía elegida, arrastrar la dibuja: muévete con WASD, el botón central o dos dedos. Teclas: 1 a 9 eligen edificio, X demuele, Z deshace, M silencia y Esc suelta.</p></div>`;
     }
     if (body.innerHTML !== html) { const y = body.scrollTop; body.innerHTML = html; body.scrollTop = y; } if (this.sheet === 'ajustes') { this.renderAccount(); this.renderUpdate(); }
   }

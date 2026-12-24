@@ -220,6 +220,14 @@ export class World {
     const c = this.controls; c.mouseButtons = { LEFT: on ? null : THREE.MOUSE.PAN, MIDDLE: on ? THREE.MOUSE.PAN : THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
     c.touches = { ONE: on ? null : THREE.TOUCH.PAN, TWO: on ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE };
   }
+  /* Lleva la vista con suavidad hasta que un punto del suelo quede a la altura y (de 0 arriba a 1 abajo) de la pantalla */
+  focus(x, z, y = 0.5) {
+    y = 1 - 2 * (y + (this.camera.view?.enabled ? this.camera.view.offsetY / this.camera.view.fullHeight : 0));
+    const c = this.controls, D = Math.min(22, Math.max(18, this.camera.position.distanceTo(c.target))), tilt = c.getPolarAngle(), az = c.getAzimuthalAngle();
+    const down = Math.max(0.25, Math.PI / 2 - tilt - Math.atan(y * Math.tan(this.camera.fov * Math.PI / 360))), off = Math.min(D * 0.7, D * Math.cos(tilt) / Math.tan(down) - D * Math.sin(tilt));
+    this.fly = { x: x + Math.sin(az) * off, z: z + Math.cos(az) * off, D, t: 0 };
+  }
+  allowed(i, type) { return canPlace(this.game.s, this.grid, this.game.d, i, type).ok; }
   setCycle(c) { this.cycle = c; }
   /* Desplaza la cámara según hacia dónde mira: x derecha, y adelante. Más deprisa cuanto más lejos está. Devuelve si se mueve. */
   glide(x, y, dt) {
@@ -249,6 +257,7 @@ export class World {
     waterUniforms.uDeep.value.copy(k.deep); waterUniforms.uShallow.value.copy(k.shallow); waterUniforms.uHorizon.value.copy(k.horizon); waterUniforms.uSunDir.value.copy(k.dir); waterUniforms.uSunCol.value.copy(k.sun).multiplyScalar(k.fade); waterUniforms.uFoam.value.set('#ffffff').lerp(k.hemiSky, k.night * 0.5);
     this.glowMat.uniforms.uN.value = Math.max(0, k.night - 0.15) * 0.85; this.cloudMat.color.copy(k.horizon).lerp(this.white ||= new THREE.Color('#fff'), 0.4 * (1 - k.night)); this.cloudMat.emissive.copy(k.horizon); this.clouds.rotation.y = t * 0.0025;
     // Cámara
+    if (this.fly) { const f = this.fly, T = this.controls.target, k = Math.min(1, dt * 4), dx = (f.x - T.x) * k, dz = (f.z - T.z) * k; T.x += dx; T.z += dz; this.camera.position.x += dx; this.camera.position.z += dz; const P = this.camera.position, d = P.distanceTo(T); P.sub(T).multiplyScalar(1 + (f.D / d - 1) * k).add(T); if ((f.t += dt) > 1.6) this.fly = null; }
     const c = this.controls, T = c.target, lim = RING_RADIUS[this.game.s.ring] + 3, l = Math.hypot(T.x, T.z);
     if (l > lim) { const f = 1 - lim / l; this.camera.position.x -= T.x * f; this.camera.position.z -= T.z * f; T.x -= T.x * f; T.z -= T.z * f; }
     if (T.y !== 0.6) { this.camera.position.y += (0.6 - T.y); T.y = 0.6; }

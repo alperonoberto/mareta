@@ -125,3 +125,12 @@ test('trazar una vía no deja huecos y se deshace de una vez', () => {
 test('las viviendas nuevas suman vecinos y la casita trae su propio verde', () => {
   const g = rich({ tier: 3 }), [a, b] = g.grid.cells.filter((c) => c.d < 3).map((c) => c.i); g.place(a, 'casita'); assert.equal(g.d.pop, 5); assert.equal(g.d.happy, 0.5); g.place(b, 'casa'); assert.equal(g.d.pop, 9);
 });
+
+import { progress, GOALS } from '../src/ui/tutorial.js';
+test('el tutorial reconoce cada gesto de cámara y no los confunde', () => {
+  const was = { dist: 20, az: 3.1, pol: 0.9, moved: 0 }, now = (o) => ({ ...was, ...o });
+  for (const id of Object.keys(GOALS)) assert.equal(progress(id, was, now({})), 0);
+  assert.equal(progress('mover', was, now({ moved: 5 })), 1); assert.equal(progress('mover', was, now({ dist: 40, az: 1 })), 0);
+  assert.equal(progress('zoom', was, now({ dist: 12 })), 1); assert.equal(progress('zoom', was, now({ dist: 30 })), 1); assert.ok(progress('zoom', was, now({ dist: 21 })) < 0.3);
+  assert.ok(progress('girar', was, now({ az: -3.1 })) < 0.3, 'dar la vuelta por detrás no cuenta como un giro enorme'); assert.equal(progress('girar', was, now({ az: 2.4 })), 1); assert.equal(progress('girar', was, now({ dist: 5, moved: 9 })), 0);
+});
