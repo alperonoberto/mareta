@@ -10,4 +10,5 @@ xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/App.app
 ok=0; xcodebuild test -project tests/ios/Prueba.xcodeproj -scheme JuegoUITests -destination "id=$SIM" -derivedDataPath build-prueba > /tmp/prueba.log 2>&1 || ok=$?
 cp /tmp/mareta-ios/*.png capturas/ 2>/dev/null || true
 grep -aE "error:|Test Case|\*\* TEST" /tmp/prueba.log | cut -c1-400 || tail -40 /tmp/prueba.log
+[ -f /tmp/mareta-ios/fallo.txt ] && { echo "--- En pantalla al fallar"; grep -aE "label:|Button|StaticText" /tmp/mareta-ios/fallo.txt | cut -c1-200 | head -90; } || true
 exit $ok
