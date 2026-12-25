@@ -49,12 +49,13 @@ jobs:
   ios:
     if: inputs.app != 'android'
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run app:sync
+      - run: bash scripts/prueba-ios.sh arrancar
       - name: Instalable para iPhone (sin firmar)
         run: bash scripts/ipa.sh
       - uses: actions/upload-artifact@v4
