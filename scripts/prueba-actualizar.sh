@@ -10,7 +10,9 @@ adb install -r mareta-vieja.apk >/dev/null; abrir
 echo "Instalada: $(js 'document.documentElement.dataset.build')  Publicada: $PUBLICADA"
 [ "$(js 'document.documentElement.dataset.build')" = 1 ]
 read -r W H < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | tr 'x' ' ')
-adb shell input tap $((W / 2)) $((H * 745 / 1000)); sleep 8; adb shell input tap $((W / 2)) $((H * 45 / 100)); sleep 10
+# Por nombre y no por coordenadas: el aviso de versión nueva mueve los botones de la portada
+js 'document.querySelector("[data-a=start]").click()' >/dev/null; sleep 6; js 'document.querySelector("[data-t=skip]").click()' >/dev/null; sleep 4
+adb shell input tap $((W / 2)) $((H * 45 / 100)); sleep 10
 for _ in $(seq 1 30); do E=$(js 'document.documentElement.dataset.update'); echo "Estado: $E $([ "$E" = sin-conexion ] && js 'document.documentElement.dataset.updateError' || true)"; [ "$E" = lista ] && break; sleep 4; done
 adb exec-out screencap -p > capturas/6-descargada.png; [ "$E" = lista ] || { adb logcat -d | grep -aiE 'Capacitor/Console|updater' | tail -40; exit 1; }
 adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am force-stop "$ID"; abrir 35
