@@ -1,0 +1,7 @@
+{
+  "name": "mareta",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "custom"
+}

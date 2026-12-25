@@ -14,7 +14,9 @@
     "app:sync": "npm run build && cap sync",
     "app:android": "npm run app:sync && cap open android",
     "app:ios": "npm run app:sync && cap open ios",
-    "build:web": "npm run build && node scripts/paquete-app.mjs"
+    "build:web": "npm run build && node scripts/paquete-app.mjs",
+    "ionic:build": "npm run build",
+    "ionic:serve": "vite"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

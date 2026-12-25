@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Mareta",
+  "short_name": "Mareta",
+  "description": "Construye un pueblo sobre el mar, gana monedas y cuida de tus vecinos.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#8fd6d2",
+  "theme_color": "#2f8f93",
+  "icons": [
+    {
+      "src": "icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

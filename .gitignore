@@ -4,3 +4,8 @@ dist-single
 *.log
 .DS_Store
 capturas
+mareta.ipa
+Payload
+build-ipa
+build-prueba
+tests/ios/Prueba.xcodeproj

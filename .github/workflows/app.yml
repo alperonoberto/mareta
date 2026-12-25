@@ -3,10 +3,13 @@ on:
   push:
     branches: [app-movil]
   workflow_dispatch:
+    inputs:
+      app: { description: 'Qué app compilar', type: choice, options: [las dos, android, ios], default: las dos }
 permissions:
   contents: read
 jobs:
   android:
+    if: inputs.app != 'ios'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -44,6 +47,7 @@ jobs:
         if: always()
         with: { name: capturas-android, path: capturas }
   ios:
+    if: inputs.app != 'android'
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -51,9 +55,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run app:sync
+      - name: Instalable para iPhone (sin firmar)
+        run: bash scripts/ipa.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: mareta-iphone, path: mareta.ipa }
       - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Abrir la app en un simulador
         run: bash scripts/prueba-ios.sh
+      - name: Jugar el tutorial con toques reales
+        run: bash scripts/prueba-ios-jugar.sh
       - if: always()
         run: command -v sips || command -v ffmpeg || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
       - uses: actions/upload-artifact@v4

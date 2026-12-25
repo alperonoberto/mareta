@@ -1,0 +1,16 @@
+# Proyecto aparte (XcodeGen) para jugar en un simulador con toques reales sin tocar el proyecto de la app
+name: Prueba
+options: { deploymentTarget: { iOS: "16.0" } }
+targets:
+  JuegoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [JuegoUITests.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: io.github.alperonoberto.mareta.prueba
+      CODE_SIGN_IDENTITY: "-"
+schemes:
+  JuegoUITests:
+    build: { targets: { JuegoUITests: [test] } }
+    test: { targets: [JuegoUITests] }
