@@ -8,7 +8,11 @@ final class JuegoUITests: XCTestCase {
     try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/mareta-ios/\(nombre).png"))
   }
   func punto(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
-  func boton(_ inicio: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", inicio)).firstMatch }
+  /// iOS presenta como interruptores los botones que se quedan pulsados (aria-pressed), como las tarjetas de la estantería
+  func boton(_ inicio: String) -> XCUIElement {
+    let tipos = [XCUIElement.ElementType.button, .switch].map { NSNumber(value: $0.rawValue) }
+    return app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", inicio, tipos)).firstMatch
+  }
   func espera(_ texto: String, _ s: TimeInterval = 25) -> Bool {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch.waitForExistence(timeout: s)
   }
