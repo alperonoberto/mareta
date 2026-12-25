@@ -1,5 +1,6 @@
 import '@fontsource-variable/grandstander/wght.css';
 import '@fontsource-variable/nunito/wght.css';
+import '@ionic/core/css/core.css';
 import './ui/style.css';
 import { prepare, ready } from './native.js';
 import { applyPending } from './update.js';

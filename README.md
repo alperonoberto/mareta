@@ -28,9 +28,24 @@ npm run build     # versión para publicar, en dist/
 ```
 
 
+## Jugar en un iPhone
+
+La app se instala firmada con tu propio Apple ID; vale uno gratuito.
+
+**Con un Mac** (Xcode 26 o posterior y Node 22):
+
+1. `npm install && npm run app:ios` compila el juego y abre el proyecto en Xcode.
+2. En **App → Signing & Capabilities**, elige tu Apple ID en *Team*. Si Xcode dice que el identificador está cogido, cambia *Bundle Identifier* por uno tuyo.
+3. Conecta el iPhone, elígelo arriba como destino y pulsa ▶.
+4. La primera vez, en el iPhone: activa **Ajustes → Privacidad y seguridad → Modo de desarrollador** y confía en tu cuenta en **Ajustes → General → VPN y gestión de dispositivos**.
+
+**Sin Mac:** en **Actions → Apps de Android y iOS → Run workflow**, elige la rama e `ios`. Al terminar, descarga `mareta-iphone` y descomprímelo: dentro está `mareta.ipa`, sin firmar. Instálalo con [Sideloadly](https://sideloadly.io) o [AltStore](https://altstore.io), que lo firman con tu Apple ID.
+
+Con un Apple ID gratuito la app caduca a los 7 días: vuelve a instalarla encima y el pueblo se conserva. En iOS todavía no se puede entrar con Google (falta `googleClients.ios` en `src/cloud/config.js`), así que la partida se guarda en el teléfono; para llevarte un pueblo de otro sitio, usa **Ajustes → Copia con código**.
+
 ## Apps de Android y iOS
 
-El mismo juego va dentro de una app nativa con [Capacitor](https://capacitorjs.com). Identificador: `io.github.alperonoberto.mareta`.
+La interfaz usa componentes de [Ionic](https://ionicframework.com) y el mismo juego va dentro de una app nativa con [Capacitor](https://capacitorjs.com). Identificador: `io.github.alperonoberto.mareta`.
 
 ```bash
 npm run app:android   # compila, sincroniza y abre Android Studio
@@ -50,7 +65,7 @@ npm run app:ios       # lo mismo con Xcode (hace falta un Mac)
 | `src/core` | Rejilla, datos, economía y estado. Sin DOM ni 3D |
 | `src/render` | Generador de edificios, agua, cielo, partículas y vida |
 | `src/audio` | Compositor y efectos |
-| `src/ui` | Interfaz |
+| `src/ui` | Interfaz. `ionic.js` registra los componentes de Ionic que se usan |
 | `src/update.js` | Actualización automática de las apps |
 | `src/native.js` | Puente con las apps: vibración, botón atrás, guardado nativo |
 | `src/cloud` | Guardado local, Firebase y sincronización |

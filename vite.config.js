@@ -7,5 +7,5 @@ export default defineConfig(({ mode }) => ({
   base: './',
   define: { __BUILD__: build, __VERSION__: JSON.stringify(version) },
   plugins: mode === 'single' ? [viteSingleFile()] : [],
-  build: { target: 'es2022', outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 900 },
+  build: { target: 'es2022', outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 1200 },
 }));

@@ -39,6 +39,12 @@ final class JuegoUITests: XCTestCase {
     XCTAssertTrue(espera("Conoce tus edificios"), "no sube de planta"); sleep(2); foto("f-planta")
     boton("Saltar tutorial").tap(); sleep(2)
 
+    // Hoja de Ionic: se abre a media altura y se cierra arrastrándola hacia abajo
+    boton("Ajustes y cuenta").tap()
+    XCTAssertTrue(boton("Copia con código").waitForExistence(timeout: 10), "no se abren los ajustes"); sleep(2); foto("f2-ajustes")
+    for _ in 0..<3 where boton("Copia con código").exists { punto(0.5, 0.475).press(forDuration: 0.1, thenDragTo: punto(0.5, 0.97)); sleep(2) }
+    XCTAssertFalse(boton("Copia con código").exists, "la hoja no se cierra al arrastrarla")
+
     // Cerrar y volver a abrir: la partida sigue ahí
     app.terminate(); app.launch()
     XCTAssertTrue(boton("Volver a").waitForExistence(timeout: 90), "la partida no se ha guardado"); sleep(3); foto("g-volver")

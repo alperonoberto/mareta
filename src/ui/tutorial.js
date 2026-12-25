@@ -62,7 +62,7 @@ export class Tutorial {
     if (i >= this.steps.length) return this.finish();
     this.ui.closeSpot(); this.i = i; this.won = false; this.moved = 0; this.was = this.last = this.camera(); this.since = 0; const s = this.step;
     this.root.querySelectorAll('.steps i').forEach((d, k) => { d.className = k < i ? 'ok' : k === i ? 'now' : ''; });
-    this.$('.coach').classList.remove('won'); this.$('h2').textContent = s.title; this.$('.bar').hidden = !(s.id in GOALS); this.$('.bar i').style.width = 0;
+    this.$('.coach').classList.remove('won'); this.$('.coach').classList.toggle('gesto', s.id in GOALS); this.$('h2').textContent = s.title; this.$('.bar').hidden = !(s.id in GOALS); this.$('.bar i').style.width = 0;
     const next = this.$('.btn'); next.hidden = !s.next; next.textContent = s.next || ''; this.$('.later').hidden = true;
     if (s.id === 'encargos') this.quests(true); if (s.id === 'fin') this.quests(false);
     if (s.id === 'casa') this.cell = this.freeCell(); this.hand = null; this.lost = 0; this.tick(0); if (['casa', 'planta', 'ficha'].includes(s.id)) this.frame();

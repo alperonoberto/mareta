@@ -6,6 +6,7 @@ import { TYPES } from './core/data.js';
 import { World } from './render/world.js';
 import { AudioEngine } from './audio/audio.js';
 import { UI } from './ui/ui.js';
+import { setupIonic } from './ui/ionic.js';
 import { Tutorial } from './ui/tutorial.js';
 import { num } from './ui/format.js';
 import { CloudSync, store, loadLocal, saveLocal, isFresh, encode, decode } from './cloud/sync.js';
@@ -13,6 +14,7 @@ import { configured, createFirebase } from './cloud/firebase.js';
 import { isNative, ready, haptic, onNative } from './native.js';
 import { BUILD, watch, resumed, updateNow } from './update.js';
 
+setupIonic();
 const $canvas = document.getElementById('mar');
 const saved = loadLocal(), fresh = isFresh(saved);
 let mine = fresh ? newState() : saved;                 // partida de la persona
