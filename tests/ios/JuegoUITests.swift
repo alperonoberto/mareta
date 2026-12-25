@@ -62,14 +62,15 @@ final class JuegoUITests: XCTestCase {
     exige(espera("Tu primera casa"), "no se pasa a construir"); exige(boton("Casa").waitForExistence(timeout: 10), "no está la casa en la estantería"); boton("Casa").tap(); sleep(3); foto("d-elegir")
     for y in [0.33, 0.30, 0.37, 0.27] as [CGFloat] where !espera("Hazla crecer", 4) { punto(0.5, y).tap() }
     exige(espera("Hazla crecer"), "no se construye la casa"); sleep(3); foto("e-casa")
-    for y in [0.42, 0.46, 0.38, 0.34] as [CGFloat] where !espera("Conoce tus edificios", 4) { punto(0.5, y).tap() }
+    // La cámara se acerca a la casa, que queda por encima de la tarjeta del tutorial y a la derecha de los encargos
+    for y in [0.255, 0.27, 0.24, 0.285] as [CGFloat] where !espera("Conoce tus edificios", 4) { punto(0.53, y).tap() }
     exige(espera("Conoce tus edificios"), "no sube de planta"); sleep(2); foto("f-planta")
     boton("Saltar tutorial").tap(); sleep(2)
 
     // Hoja de Ionic: se abre a media altura y se cierra arrastrándola hacia abajo
     boton("Ajustes y cuenta").tap()
     exige(boton("Copia con código").waitForExistence(timeout: 10), "no se abren los ajustes"); sleep(2); foto("f2-ajustes")
-    for _ in 0..<3 where boton("Copia con código").exists { punto(0.5, 0.475).press(forDuration: 0.1, thenDragTo: punto(0.5, 0.97)); sleep(2) }
+    for _ in 0..<3 where boton("Copia con código").exists { punto(0.5, 0.535).press(forDuration: 0.1, thenDragTo: punto(0.5, 0.97)); sleep(2) }
     exige(!boton("Copia con código").exists, "la hoja no se cierra al arrastrarla")
 
     // Cerrar y volver a abrir: la partida sigue ahí

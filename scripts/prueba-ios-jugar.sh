@@ -7,7 +7,7 @@ rm -rf /tmp/mareta-ios; mkdir -p /tmp/mareta-ios capturas
 xcrun simctl uninstall "$SIM" io.github.alperonoberto.mareta || true
 xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/App.app
 (cd tests/ios && xcodegen generate --quiet)
-xcodebuild test -project tests/ios/Prueba.xcodeproj -scheme JuegoUITests -destination "id=$SIM" -derivedDataPath build-prueba > /tmp/prueba.log 2>&1 &
+xcodebuild test -project tests/ios/Prueba.xcodeproj -scheme JuegoUITests -destination "id=$SIM" -derivedDataPath build-prueba -collect-test-diagnostics never > /tmp/prueba.log 2>&1 &
 PRUEBA=$!; limite=$((SECONDS + 900)); ok=0
 while kill -0 $PRUEBA 2>/dev/null && [ $SECONDS -lt $limite ]; do sleep 5; done
 if kill -0 $PRUEBA 2>/dev/null; then
