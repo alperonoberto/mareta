@@ -64,6 +64,7 @@ jobs:
       - name: Abrir la app en un simulador
         run: bash scripts/prueba-ios.sh
       - name: Jugar el tutorial con toques reales
+        timeout-minutes: 25
         run: bash scripts/prueba-ios-jugar.sh
       - if: always()
         run: command -v sips || command -v ffmpeg || sudo apt-get install -y ffmpeg >/dev/null; bash scripts/capturas-al-registro.sh
