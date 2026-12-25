@@ -153,4 +153,8 @@ ion-alert { --background: var(--esmalte); --max-width: 320px; --ion-backdrop-col
 @media (max-height: 740px) { .con-tuto .info { display: none; } .coach { padding: 6px 13px 11px; } .coach header { margin-bottom: 0; } .coach .btn { margin-top: 8px; } }
 @media (max-height: 520px) { .con-tuto .plate { display: none; } .coach { left: 8px; translate: none; width: min(300px, 42%); } .coach p { font-size: 14px; line-height: 1.25; } .coach .bar { margin-top: 6px; } .coach h2 { font-size: 18px; } }
 @media (max-height: 520px) { .quests { display: none; } .next { display: none; } .title { padding-block: 14px; } .sign { padding: 10px 34px; } .sign h1 { font-size: 44px; } .card img, .card .big { width: 46px; height: 46px; } }
+/* Móvil en horizontal: hay poca altura, así que los botones van en cuadro, las herramientas al lado y la ficha en una línea, para que quede mar donde construir */
+@media (max-height: 520px) { .side { right: 8px; top: 8px; gap: 7px; grid-template-columns: auto auto; } .side .round { width: 44px; height: 44px; } .purse { right: 113px; top: 8px; } .sheet { right: 113px; top: 8px; max-height: calc(100% - 16px); }
+  .dock { grid-template-columns: auto minmax(0, 1fr); } .tools { grid-row: 2; display: grid; margin-bottom: 0; } .info { grid-row: 1; grid-column: 2; margin-bottom: 6px; padding: 4px 14px; } .shelf { grid-row: 2; grid-column: 2; }
+  .info .ds { flex-basis: auto; } .info:has(.swatches) .ds { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hand.uno .a, .hand.dos .a, .hand.dos .b { opacity: 1 !important; animation: none !important; } *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
