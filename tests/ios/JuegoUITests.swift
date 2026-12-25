@@ -29,8 +29,10 @@ final class JuegoUITests: XCTestCase {
     continueAfterFailure = false
     app.launch()
     XCTAssertTrue(boton("Empezar").waitForExistence(timeout: 90), "no aparece la portada")
+    sleep(4); foto("a0-portada") // el botón existe antes de que se quite la pantalla de carga, y hasta entonces iOS ignora los toques
     boton("Empezar").tap()
-    XCTAssertTrue(espera("Muévete por la cala"), "no empieza el tutorial"); sleep(3); foto("a-tutorial")
+    if !espera("Muévete por la cala") { foto("a1-sin-empezar"); XCTFail("no empieza el tutorial") }
+    sleep(3); foto("a-tutorial")
 
     // Paso 1: arrastrar con un dedo
     for _ in 0..<4 where !espera("Acércate y aléjate", 3) { punto(0.25, 0.4).press(forDuration: 0.05, thenDragTo: punto(0.8, 0.45)) }
