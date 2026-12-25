@@ -13,6 +13,18 @@ final class JuegoUITests: XCTestCase {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch.waitForExistence(timeout: s)
   }
 
+  /// No entra en ninguna cuenta: comprueba que iOS ofrece abrir Google y que cancelar no rompe nada.
+  func testGoogle() throws {
+    continueAfterFailure = false
+    app.launch()
+    XCTAssertTrue(boton("Entrar con Google").waitForExistence(timeout: 90), "no se ofrece entrar con Google"); sleep(2)
+    boton("Entrar con Google").tap()
+    let aviso = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+    XCTAssertTrue(aviso.waitForExistence(timeout: 40), "no se abre Google"); foto("0-google")
+    aviso.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(espera("No se ha terminado de entrar con Google"), "cancelar no vuelve al juego"); foto("0-google-cancelado")
+  }
+
   func testTutorial() throws {
     continueAfterFailure = false
     app.launch()

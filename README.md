@@ -41,7 +41,7 @@ La app se instala firmada con tu propio Apple ID; vale uno gratuito.
 
 **Sin Mac:** en **Actions → Apps de Android y iOS → Run workflow**, elige la rama e `ios`. Al terminar, descarga `mareta-iphone` y descomprímelo: dentro está `mareta.ipa`, sin firmar. Instálalo con [Sideloadly](https://sideloadly.io) o [AltStore](https://altstore.io), que lo firman con tu Apple ID.
 
-Con un Apple ID gratuito la app caduca a los 7 días: vuelve a instalarla encima y el pueblo se conserva. En iOS todavía no se puede entrar con Google (falta `googleClients.ios` en `src/cloud/config.js`), así que la partida se guarda en el teléfono; para llevarte un pueblo de otro sitio, usa **Ajustes → Copia con código**.
+Con un Apple ID gratuito la app caduca a los 7 días: vuelve a instalarla encima y el pueblo se conserva. Para llevarte tu pueblo de otro sitio, entra con Google en los dos o usa **Ajustes → Copia con código**. Si cambias el *Bundle Identifier*, registra el nuevo en Firebase y actualiza `googleClients.ios` y el esquema de URL de `Info.plist`, o no se podrá entrar con Google.
 
 ## Apps de Android y iOS
 
